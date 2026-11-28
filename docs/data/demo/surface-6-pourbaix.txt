@@ -1,0 +1,18 @@
+$ mechanet pourbaix coverage --screening --scale RHE --window 1.0:1.8 --figures
+surface Pourbaix diagram (CHE_screening_final_E0_plus_tabulated_adsorbate_ZPE_TS): pH 0 to 14, U -0.5 to 2.5 V vs RHE
+  most stable terminations, share of the window:
+    m0038:O m0046:O           35.0%
+    a0016:OH a0019:OH         31.7%
+    m0038:OH m0046:OH         17.5%
+    native                     7.5%
+    m0038:O m0046:OH           5.0%
+    a0016:OH                   3.3%
+  at pH 0: a0016:OH a0019:OH up to 0.45 V, a0016:OH up to 0.55 V, native up to 0.78 V, m0038:OH m0046:OH up to 1.30 V, m0038:O m0046:OH up to 1.45 V, m0038:O m0046:O above 1.45 V
+  at pH 7: a0016:OH a0019:OH up to 0.45 V, a0016:OH up to 0.55 V, native up to 0.78 V, m0038:OH m0046:OH up to 1.30 V, m0038:O m0046:OH up to 1.45 V, m0038:O m0046:O above 1.45 V
+  at pH 14: a0016:OH a0019:OH up to 0.45 V, a0016:OH up to 0.55 V, native up to 0.78 V, m0038:OH m0046:OH up to 1.30 V, m0038:O m0046:OH up to 1.45 V, m0038:O m0046:O above 1.45 V
+  candidates between 1 and 1.8 V vs RHE at pH 0 (stable there, or within 0.2 eV of the stable surface):
+     1  terminal 2 OH | bridge 2 O       n_m0038OH_m0046OH_69d918  stable 0.78 to 1.30 V, ahead by at most 0.28 eV  [no free energy yet]
+     2  terminal 1 O, 1 OH | bridge 2 O  n_m0038O_m0046OH_b61ae9   stable 1.30 to 1.45 V, ahead by at most 0.07 eV  [no free energy yet]
+     3  terminal 2 O | bridge 2 O        n_m0038O_m0046O_45a0e8    stable above 1.45 V, ahead by at most 0.35 eV  [no free energy yet]
+    (candidates.csv; `mechanet select --candidates` sends them to the frequency stage, `mechanet generate --on ID` builds the mechanism on one)
+  files in .../ruo2/coverage/pourbaix: pourbaix.json, pourbaix.csv, pourbaix_1d.csv, candidates.csv, compositions.csv, pourbaix_lines.png, pourbaix_hull.png, pourbaix_margins.png, pourbaix_isomers.png, pourbaix_levels.png (each figure also as .svg)

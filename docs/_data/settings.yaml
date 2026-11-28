@@ -1,0 +1,833 @@
+# What every setting of project.yaml means, section by section, in the order the page shows them.
+# The names and, where the code has them, the defaults come from mechanet/project.py (TOP_LEVEL,
+# SLAB_KEYS, INPUT_KEYS, SECTION_KEYS, DEFAULT_SECTIONS) and from the families' scope blocks; a
+# `default` here is used only where the code has none. Every key the code accepts needs an entry,
+# or the documentation build stops. Links are relative to reference/.
+
+sections:
+
+  - section: top
+    title: The top level
+    about: >-
+      The sections of the file. `mechanet init` writes it; you edit it; `mechanet generate` turns it
+      into a campaign.
+    keys:
+      mechanet:
+        type: "number"
+        default: "1 (required, the first line)"
+        summary: "The version of the file's layout."
+      name:
+        type: "text"
+        summary: "A name for the study, used in the reports."
+      reaction:
+        type: "name"
+        default: "oer"
+        summary: >-
+          The reaction: `oer`, `cer`, or a reaction a plugin adds (`mechanet plugins` lists them).
+      slab:
+        type: "section"
+        summary: "The slab and its regions ([slab](#slab))."
+      sites:
+        type: "list"
+        summary: "The reactive sites ([sites](#sites))."
+      scope:
+        type: "section"
+        summary: "Which mechanism families are built ([scope](#scope))."
+      surfaces:
+        type: "section"
+        summary: "Named surfaces a campaign can be built on ([surfaces](#surfaces))."
+      inputs:
+        type: "section"
+        summary: "The DFT templates ([inputs](#inputs))."
+      vasp:
+        type: "section"
+        summary: "How VASP is run ([vasp](#vasp))."
+      frequency:
+        type: "section"
+        summary: "The frequency protocol ([frequency](#frequency))."
+      refine:
+        type: "section"
+        summary: "The extra relaxation of the refine protocol ([refine](#refine))."
+      thermo_selection:
+        type: "section"
+        summary: "Which variants continue to the frequencies ([thermo_selection](#thermo_selection))."
+      thermodynamics:
+        type: "section"
+        summary: "The conditions of the analysis ([thermodynamics](#thermodynamics))."
+      analysis:
+        type: "section"
+        summary: "Checks applied when results are read ([analysis](#analysis))."
+      topology:
+        type: "section"
+        summary: "How a relaxed structure is read ([topology](#topology))."
+      geometry:
+        type: "section"
+        summary: "Symmetry and the building of starting structures ([geometry](#geometry))."
+      cluster:
+        type: "name or path"
+        summary: >-
+          The cluster profile: a name that `mechanet cluster list` shows, or a path to a profile
+          file, relative to the project folder.
+        details: |
+          Profiles live in `~/.config/mechanet/clusters/`. The profile is resolved into the
+          campaign's `scheduler` section and `vasp.command` at `generate`, and can be changed later
+          with `mechanet cluster use NAME`.
+      plugins:
+        type: "list of files"
+        default: "[]"
+        summary: >-
+          Local plugin files, relative to the project folder. Their reactions, families and scope
+          blocks are known as soon as the project loads.
+        details: |
+          `mechanet init --plugin FILE` copies a file into `plugins/` and lists it. `generate`
+          copies the plugins into the campaign (`inputs/plugins/`), so a campaign keeps them
+          wherever it is copied ([a local file](../extend/how-plugins-work.md#a-local-file)).
+      origins:
+        type: "map"
+        summary: >-
+          Written by `init`: how each value was decided (`auto`, `confirmed`, `overridden`,
+          `given`, `file`, a preset). Informational only.
+      notes:
+        type: "any"
+        summary: "Your own notes about the study. MechaNet accepts the key and does not read it."
+
+  - section: slab
+    title: slab
+    about: >-
+      The slab file and its regions. Atom IDs are `a` plus the 1-based index in the slab file
+      (`a0038`).
+    keys:
+      file:
+        type: "path"
+        default: "required"
+        summary: "The slab (POSCAR, CONTCAR, or any format ASE reads)."
+      vacuum_axis:
+        type: "0, 1 or 2"
+        summary: "The lattice vector across the vacuum."
+      surface_sign:
+        type: "+1 or −1"
+        summary: "+1 if the active side faces the +normal, −1 otherwise."
+      fixed:
+        type: "map"
+        summary: "Which atoms stay fixed."
+        details: |
+          `{source: file}` keeps the file's selective dynamics; `{fixed_ids: [a0001, ...]}` fixes
+          these atoms and frees the rest.
+      frequency_atoms:
+        type: "list of atom IDs"
+        default: "the reactive ligand atoms and their H"
+        summary: >-
+          The atoms of the reference surface's partial-Hessian region. Added atoms always join it.
+        details: |
+          The list may be empty (a clean metal surface).
+      frequency_mask:
+        type: "path"
+        summary: >-
+          Instead of `frequency_atoms`: a POSCAR whose selective dynamics define the region.
+      roles:
+        type: "map of element to role"
+        summary: >-
+          Overrides the role of an element, for example `{Mg: spectator, La: metal}`.
+        details: |
+          The roles are `metal`, `ligand`, `H`, `spectator`, `nonmetal` and `other`.
+      species_order:
+        type: "list of elements"
+        default: "the slab's order, new elements appended"
+        summary: "The POSCAR species order of the generated structures."
+      spectator_molecules:
+        type: "list"
+        summary: "Unbound molecules kept unchanged. Recorded by `init`; informational."
+      carried:
+        type: "path"
+        summary: >-
+          Written by `init` when the slab file carried adsorbates (OOH on an oxygen, Cl on a
+          metal): what they were, on which site, and where their atoms sat.
+        details: |
+          `slab.file` is then the slab without them, and `mechanet generate` builds the campaign
+          on the slab as given
+          ([surface first](../user-guide/recipes/carried-adsorbates.md)). The
+          file and the `sites` belong together: the site of a carried adsorbate cannot be deleted
+          from `sites` while the file names it, because the slab file no longer holds its atoms.
+          `mechanet generate` then says what the choices are: restore the site, take the
+          adsorbate out of `occupancy` in the file, or run `init` again and keep the adsorbate as
+          part of the slab.
+
+  - section: sites
+    title: sites
+    about: >-
+      The reactive sites, one entry each. For example
+      `{id: a0016, kind: bridge, native: O}` (a ligand atom),
+      `{id: a0052, kind: terminal, native: OH}`, and
+      `{id: m0038, kind: open_metal, native: empty, metal: a0038}`.
+    keys:
+      id:
+        type: "text"
+        default: "required"
+        summary: >-
+          The site's ID: the atom ID of a ligand site (`a0016`), or `m` and the metal's number
+          for an open metal site (`m0038`).
+      kind:
+        type: "name"
+        default: "required"
+        summary: >-
+          `terminal` (on one metal), `bridge` (two), `mu3`, `framework`, or `open_metal`.
+        details: |
+          A `framework` site is a lattice O made reactive; it joins the frequency region of every
+          state.
+      native:
+        type: "name"
+        default: "required"
+        summary: >-
+          What the site holds in the slab: O, OH or H2O for ligand sites, `empty` for open metal
+          sites. It must match the slab.
+      metal:
+        type: "atom ID"
+        summary: "The metal of an open metal site."
+      direction:
+        type: "unit vector"
+        default: "the direction of the missing ligand"
+        summary: "Where an adsorbate on an open metal site points."
+
+  - section: scope
+    title: scope
+    about: "Which mechanism families are built, and how far apart two sites of a pair may be."
+    keys:
+      families:
+        type: "list of names"
+        default: "the core families of the reaction"
+        summary: "The mechanism families to build; `mechanet plugins` lists them."
+      pair_max_distance_A:
+        type: "number"
+        unit: "Å"
+        default: "3.3"
+        summary: "Two-site families pair sites within this distance."
+        details: |
+          A declared search boundary, not proof that more distant chemistry is impossible.
+      coverage:
+        type: "section"
+        summary: >-
+          The settings of the `coverage` family, which builds the terminations of a surface
+          Pourbaix diagram.
+        details: |
+          `sites`, `max_changed_sites` (2; `null` for all combinations), and `states` per site
+          kind or per site ID. `mechanet generate --coverage` builds these surfaces as a campaign
+          of their own ([surface first](../user-guide/surface-first.md)).
+      enumerate:
+        type: "section"
+        summary: >-
+          The settings of the `enumerated` family, which builds every occupancy of chosen sites.
+        details: |
+          `sites` (one to three), `states` per site or kind, `max_length` (8) and `max_cycles`.
+
+  - section: surfaces
+    title: surfaces
+    about: >-
+      Named surfaces a campaign can be built on with `mechanet generate --on NAME`: the sites that
+      differ from the slab, and their state, for example `oxidised: {m0038: O, m0046: O}`, or with
+      two sites bonded to each other, `peroxo: {m0038: O, m0046: O, coupling: [m0038, m0046]}`.
+      A name may hold letters, digits, `.`, `_` and `-`: it names the campaign folder
+      (`<project>/on_NAME`). A surface picked from the coverage campaign by its ID needs no entry
+      ([surface first](../user-guide/surface-first.md#3-pick-the-surfaces-and-build-the-mechanism-on-each)).
+    keys: {}
+
+  - section: inputs
+    title: inputs
+    about: >-
+      The DFT templates. INCAR tags are used as written, except those MechaNet sets per stage
+      ([stage settings](../reference/stages.md#the-incar-of-each-stage)), MAGMOM and the LDAU arrays.
+    keys:
+      incar_loose:
+        type: "path"
+        summary: "The INCAR template of `01_loose`."
+      incar_final:
+        type: "path"
+        summary: "The INCAR template of `02_final` and of the stages after it."
+      kpoints:
+        type: "path"
+        summary: "The KPOINTS file of every stage."
+
+  - section: vasp
+    title: vasp
+    about: >-
+      How VASP is run: PAW datasets, starting moments, DFT+U, tags per stage, restarts and
+      attempts.
+    keys:
+      potcar_variants:
+        type: "element to dataset"
+        default: "`init` proposes the Materials Project choices"
+        summary: "The PAW dataset per element, for example `{Ru: Ru_pv, O: O}`."
+        details: |
+          The POTCAR is read from `<potcar_dir>/<dataset>/POTCAR`.
+          `mechanet init --potcar-variants Fe=Fe_pv,...` sets some and keeps the proposal for the
+          rest.
+      potcars:
+        type: "element to path"
+        summary: "Instead of `potcar_variants`, an explicit POTCAR path per element."
+      potcar_dir:
+        type: "path"
+        default: "the profile's `potcar_dir`"
+        summary: >-
+          The licensed PAW library (`mechanet init --potcar-dir DIR`).
+        details: |
+          A relative path is relative to project.yaml; `~` is expanded where the job runs.
+      magmom_by_element:
+        type: "element to μB"
+        summary: >-
+          Starting magnetic moments per element; `null` leaves MAGMOM to the templates.
+        details: |
+          `init` proposes high-spin values, and 0 for the elements the adsorbates of the reaction
+          bring. With your own INCAR templates it reads their MAGMOM list (one value per atom of the
+          bare slab, which fits no structure with an adsorbate) into this map, and into
+          `magmom_by_id` for an element with an up/down pattern; without MAGMOM in the templates it
+          writes `null` (VASP's default start). The method card says where the starting moments come
+          from and gives every map that is set
+          ([the method card](../user-guide/writing-it-up.md#the-method-card)).
+      magmom_by_id:
+        type: "atom ID to μB"
+        summary: "Starting moments per atom ID; they override the element's value."
+        details: |
+          Two atoms that a lattice translation of the slab maps onto each other must start with
+          the same moment, or the translation merges no intermediates and the campaign grows;
+          `generate` then names the translation and the pair of atoms. "The same" is set by
+          `geometry.symmetry_moment_tolerance_muB` (0.05 μB in a project from `init`; its entry
+          gives the rule, also for a slab with several translations). In a project file without
+          that key the two must both be named with one value, or both left out: an atom the map
+          names then never counts as the image of one it does not name, whatever moment its
+          element gets. The method card gives the map in full, and names the tolerance when the
+          build compared the moments within it.
+      magmom_default:
+        type: "number"
+        unit: "μB"
+        summary: "The moment of elements missing from `magmom_by_element`."
+      dft_u:
+        type: "element to U, L and J"
+        default: "`init` proposes the Materials Project U for oxides and fluorides"
+        summary: >-
+          DFT+U for the species present, for example `{Ni: {L: 2, U: 6.2, J: 0}}` (LDAUTYPE 2);
+          species not listed get no U.
+        details: |
+          `mechanet init --dft-u Fe=5.3,Ni=6.2` sets U on d (on f for lanthanides and actinides);
+          `Fe=5.3:2:0.5` also sets L and J; `--dft-u none` sets none.
+      template_species_order:
+        type: "list of elements"
+        default: "the slab's order"
+        summary: "The species order of LDAU arrays already present in the templates."
+      common_overrides:
+        type: "tags"
+        summary: "Tags for every stage (NCORE, KPAR, ...); recorded in the method card."
+      stage_overrides:
+        type: "stage to tags"
+        summary: >-
+          Tags for one stage, for example `{01_loose: {NSW: 80}}`; changes that would break the
+          protocol are refused. Recorded in the method card.
+        details: |
+          `{01_loose: {PREC: Accurate}}` gives `01_loose` the grids of `02_final`, so that with
+          `restart: carry` its charge density is handed on. `init` writes that line, with the
+          tags in which the two INCAR templates differ; without it the loose stage is cheaper and
+          hands on the moments alone, and `generate` says so and names the tags.
+      restart:
+        type: "fresh or carry"
+        default: "fresh; `init` writes carry"
+        summary: >-
+          How the electrons of `01_loose` and `02_final` start when a run follows another:
+          `fresh` from atomic densities every time, `carry` from the run the geometry comes from.
+        details: |
+          A run follows another when `02_final` comes after `01_loose`, or a run continues after
+          the time limit, or is retried. `fresh`: from atomic densities and the configured MAGMOM
+          every time. `carry`: from the local moments and, where it can be read, the charge
+          density of the run the geometry comes from; a change of magnetic state at a restart is
+          reported ([the electrons at a restart](../science/stages.md#the-electrons-at-a-restart)). `generate` warns when
+          `02_final` will get the moments of `01_loose` and not its charge density (the two INCAR
+          templates differ in a tag that sets the grids, as the presets do), and names the
+          `stage_overrides` that hand it on. Part of a state's plan: a prepared campaign keeps its
+          value. The method card records it, and with `carry` whether `02_final` gets that
+          density ([the method card](../user-guide/writing-it-up.md#the-method-card)).
+      carried_moment_factor:
+        type: "number, or element to number"
+        default: "1; `init` writes 1.2"
+        summary: >-
+          With `restart: carry`, the factor on the moments that start a run when no charge density
+          is handed on.
+        details: |
+          A number for every atom, or one per element (`{Fe: 1.2}`; 1 for an element not named).
+          The moments a run prints are those inside the atomic spheres and add up to less than the
+          moment of the cell, and VASP's documentation advises starting moments slightly above the
+          expected ones (1.2 to 1.5 times). With the density handed on nothing is multiplied: VASP
+          takes the moments from it. A run whose moments were multiplied records the factor, and
+          its restart check compares with the moments as they were printed
+          ([the electrons at a restart](../science/stages.md#the-electrons-at-a-restart)). Above 0 and at most 3. Part of a
+          state's plan: a prepared campaign keeps its value. The method card records it where it
+          acts. 1.2 is a starting value, not a fitted one.
+      first_loop_nelm:
+        type: "whole number, or null"
+        default: "off; `init` writes 200, or the largest NELM of the INCAR templates where that is more"
+        summary: >-
+          Keeps a relaxation from moving its atoms on a first electronic loop that did not
+          converge: that loop runs alone first, with up to this many electronic steps.
+        details: |
+          VASP caps every loop at NELM and moves the atoms whether the loop converged or not; the
+          first loop, which starts from atomic densities, is the one that needs most steps. With
+          the key, a run of `01_loose` or `02_final` that starts without a charge density runs that
+          loop alone first, as a VASP run without ionic step and with up to this many electronic
+          steps (NELM of that run; the INCAR templates keep theirs for the relaxation). Converged:
+          the relaxation starts from its charge density. Not converged: no atom is moved, the
+          attempt fails with the reason, and the state waits for `--retry`. A relaxation whose own
+          first loop did not converge is not accepted either, and the next attempt starts from the
+          geometry it started from.
+
+          With `restart: carry` and the loose stage on the grids of the final one, the first run of
+          `01_loose` is the one that starts without a density, so the loop runs once per
+          structure, and again only after a job that was killed or an attempt that failed; with
+          `restart: fresh` it runs before every run of the two stages. It costs one more start of
+          VASP and the steps in which the relaxation rebuilds its orbitals in the density it is
+          given. Whether the rule is on is part of a state's plan (a prepared campaign keeps it);
+          the number is read when a run starts and can be raised in the campaign's `config.json`
+          for a retry. `generate` names the rule when the key is absent and warns when the number
+          is smaller than NELM of one of the two stages, `collect` counts the loops and how they
+          ended, and the method card records the number
+          ([the first electronic loop](../science/stages.md#the-first-electronic-loop)). A whole number from 1 to 10000;
+          `null`: off. 200 is a starting value, not a fitted one.
+      max_attempts:
+        type: "whole number"
+        summary: "Attempts per stage; a failed attempt needs `--retry`."
+      max_continuations:
+        type: "whole number"
+        summary: "Continuations of interrupted attempts per stage or unit."
+      command:
+        type: "command"
+        default: "the cluster profile's `vasp_command`"
+        summary: "The command that launches VASP."
+        details: |
+          Normally the profile's `vasp_command`; set here, it wins over the profile (for example
+          `[srun, vasp_gam]` for one project), and `generate` says so.
+
+  - section: frequency
+    title: frequency
+    about: >-
+      The frequency protocol: the single point and the partial Hessian by finite displacements
+      ([frequencies](../user-guide/frequencies.md#how-the-displacements-run)).
+    keys:
+      central:
+        type: "final or refine"
+        summary: >-
+          `final`: `04_static` and `05_freq` at the `02_final` geometry; `refine`: an extra
+          `03_refine` re-relaxation first.
+      method:
+        type: "name"
+        summary: "Restartable finite differences (`displacements`), or `vasp_ibrion5`."
+      ediff:
+        type: "number"
+        unit: "eV"
+        summary: "EDIFF of `04_static` and of the displacements."
+      potim:
+        type: "number"
+        unit: "Å"
+        summary: "The displacement."
+      nfree:
+        type: "whole number"
+        summary: "Central differences (2)."
+      nelm:
+        type: "whole number"
+        summary: "NELM of `04_static` and of the displacements."
+      max_static_e0_shift_eV:
+        type: "number"
+        unit: "eV"
+        summary: "Final protocol only: how closely `04_static` must reproduce the `02_final` E0."
+      max_moment_change_muB:
+        type: "number"
+        unit: "μB"
+        summary: "Final protocol only: how closely `04_static` must reproduce the local moments."
+      max_force_eVA:
+        type: "number"
+        unit: "eV/Å"
+        default: "0.035 (final), 0.03 (refine)"
+        summary: >-
+          The largest force on a frequency-active atom before `05_freq` may start.
+      warn_force_eVA:
+        type: "number"
+        unit: "eV/Å"
+        default: "0.03 (final), 0.02 (refine)"
+        summary: "The force on a frequency-active atom above which a warning is given."
+      delete_wavecar_after_use:
+        type: "true or false"
+        summary: "Delete each unit's WAVECAR copy once it is accepted."
+      max_unit_failures_per_job:
+        type: "whole number"
+        summary: "New displacement failures tolerated per job."
+      prune_unit_outputs:
+        type: "true or false"
+        summary: "Remove bulky outputs of accepted units."
+      unit_prune_files:
+        type: "list of files"
+        default: "PROCAR … WAVECAR"
+        summary: "The files `prune_unit_outputs` removes."
+
+  - section: refine
+    title: refine
+    about: "The `03_refine` stage, in the refine protocol only."
+    keys:
+      ediff:
+        type: "number"
+        unit: "eV"
+        summary: "EDIFF of `03_refine`."
+      ediffg:
+        type: "number"
+        unit: "eV/Å"
+        summary: "EDIFFG of `03_refine`."
+      ibrion:
+        type: "whole number"
+        summary: "IBRION of `03_refine`."
+      nsw:
+        type: "whole number"
+        summary: "NSW of `03_refine`."
+
+  - section: thermo_selection
+    title: thermo_selection
+    about: >-
+      Which `02_final` variants of each intermediate continue to `04_static` and `05_freq`
+      (`mechanet select`).
+    keys:
+      energy_window_eV:
+        type: "number"
+        unit: "eV"
+        summary: "Variants within this energy of the lowest variant of their intermediate continue."
+      max_variants_per_node:
+        type: "whole number"
+        summary: "At most this many variants of an intermediate continue."
+      duplicate_energy_eV:
+        type: "number"
+        unit: "eV"
+        default: "0.005"
+        summary: >-
+          Before the selection, a variant that relaxed into the same minimum as a lower one is
+          merged into it: energies within this, atoms within `duplicate_max_shift_A`, and local
+          moments within `analysis.moment_change_muB`.
+        details: |
+          `mechanet select --keep-duplicates` keeps them.
+      duplicate_max_shift_A:
+        type: "number"
+        unit: "Å"
+        default: "0.10"
+        summary: >-
+          For merging duplicates: every atom within this distance of a partner of its element
+          (labels ignored, minimum image).
+
+  - section: thermodynamics
+    title: thermodynamics
+    about: >-
+      The conditions of the analysis: potentials, pH, temperature, activities, and how vibrations
+      enter the free energies. Changing them needs no new calculation, only `mechanet thermo` again.
+    keys:
+      references:
+        type: "file"
+        default: "inputs/references.yaml"
+        summary: >-
+          The molecular references: energies and free-energy corrections of H₂, H₂O and the other
+          molecules of the reaction, as `mechanet references` collects them.
+      potentials_V:
+        type: "list of numbers"
+        unit: "V"
+        default: "set by the reaction"
+        summary: >-
+          The potentials at which the analysis evaluates free energies, profiles and resting
+          states, on the scale of `potential_scale`.
+      potential_scale:
+        type: "RHE or SHE"
+        default: "set by the reaction (RHE for OER, SHE for CER)"
+        summary: "The electrode scale of `potentials_V` and of every potential the analysis reports."
+        details: |
+          The configured potentials keep their physical meaning when `mechanet thermo --scale`
+          asks for the other scale: they are converted at the analysis pH,
+          $U_\mathrm{SHE} = U_\mathrm{RHE} - k_\mathrm{B}T \ln 10 \cdot \mathrm{pH}/e$, and the
+          conversion is noted in the output.
+      pH:
+        type: "number"
+        summary: >-
+          The pH of the analysis. It sets the chemical potential of H⁺ and converts between the
+          RHE and SHE scales.
+        details: |
+          Under the computational hydrogen electrode,
+          $\mu(\mathrm{H^+}) + \mu(e^-) = \tfrac12\,\mu(\mathrm{H_2}) - k_\mathrm{B}T \ln 10 \cdot \mathrm{pH} - eU_\mathrm{SHE}$.
+          On the RHE scale an OER step does not depend on the pH; a CER step that mixes Cl⁻ and
+          protons does. The activity of H⁺ is set here only, never in `activities`.
+      temperature_K:
+        type: "number"
+        unit: "K"
+        summary: >-
+          The temperature of the analysis. The free-energy corrections of the molecular
+          references must be computed at the same temperature.
+      activities:
+        type: "species to number"
+        default: "Cl⁻ 1, Cl₂ 1"
+        summary: >-
+          Activities of H₂O, O₂, Cl⁻, Cl₂ and neutral plugin species, relative to their standard
+          states: 1 bar for gases, 1 M for ions, pure liquid water.
+        details: |
+          Unknown names are refused, and so is H⁺: its activity is the pH. Activities never move
+          the electrode scale (the computational hydrogen electrode keeps p(H₂) = 1 bar).
+          `mechanet thermo --activity NAME=VALUE` changes one for a single run.
+      low_frequency_cutoff_cm1:
+        type: "number"
+        unit: "cm⁻¹"
+        summary: >-
+          Positive vibrational frequencies below this are raised to it before the zero-point
+          energy and the vibrational entropy are computed.
+        details: |
+          Raw and floored values are both reported; `mechanet thermo --cutoff 0` gives the raw
+          expression.
+      imaginary_tolerance_cm1:
+        type: "number"
+        unit: "cm⁻¹"
+        summary: >-
+          The largest imaginary frequency that is floored instead of invalidating the state, for
+          the kinds of motion that allow it.
+        details: |
+          Imaginary modes are classified from the Hessian eigenvectors. Hydrogen moving across an
+          O–H bond (a libration) is floored and listed up to this size; hydrogen moving along the
+          bond, as in a proton transfer, invalidates the state at any size; soft modes of O or
+          metal atoms are floored but flagged. Larger imaginary modes always invalidate the state
+          ([vibrations and magnetic moments](../science/vibrations.md)).
+      water_equilibrium_pressure_bar:
+        type: "number"
+        unit: "bar"
+        summary: >-
+          Liquid water enters through its vapour at this pressure, at which vapour and liquid are
+          in equilibrium: the standard state of liquid water in the computational hydrogen
+          electrode.
+        details: |
+          The value must lie above 0 and at most 1.01325 bar. The default is the equilibrium
+          pressure at 298.15 K; at another `temperature_K`, set the pressure for that temperature.
+          For a campaign that exists, `mechanet thermo --temperature T --water-pressure BAR` gives
+          it to one analysis.
+      electronic_mode_corrections:
+        type: "per added atom"
+        unit: "eV"
+        summary: >-
+          Tabulated zero-point energy minus TS for each added H and each added O, used only by
+          `mechanet thermo --electronic-only` to screen before the frequencies exist.
+        details: |
+          The defaults suit O-bound OER intermediates on oxides. For H bound to a metal (HER) they
+          are about 0.1 eV per H too large, so set your own values for other chemistry. Results
+          computed this way are labelled as a screening level everywhere.
+
+  - section: analysis
+    title: analysis
+    about: "Checks applied when the results are read."
+    keys:
+      require_input_hashes:
+        type: "true or false"
+        summary: "Refuse results whose inputs changed after the run."
+      max_eentro_eV:
+        type: "number"
+        unit: "eV"
+        summary: "Flag stages with an electronic entropy larger than this."
+      moment_change_muB:
+        type: "number"
+        unit: "μB"
+        default: "0.5"
+        summary: >-
+          The spin check of a cycle and the comparison of variants: a local moment of at least
+          this size that changes sign, or a change larger than this (away from the active site,
+          or between variants), is flagged.
+      moment_site_radius_A:
+        type: "number"
+        unit: "Å"
+        default: "3.6"
+        summary: >-
+          Atoms within this distance of a site metal belong to the active site, where moment
+          changes are the chemistry and are not flagged.
+
+  - section: topology
+    title: topology
+    about: "How a relaxed structure is read and compared with its start."
+    keys:
+      shared_proton_max_OH_A:
+        type: "number"
+        unit: "Å"
+        summary: "The O···H distance of a proton shared between two O."
+      hysteresis_A:
+        type: "bond to pair of distances"
+        default: "O-H [1.20, 1.35], O-O [1.75, 1.95], M-O [2.20, 2.50], O-Cl, M-Cl"
+        summary: >-
+          The thresholds at which a bond counts as formed or broken in the check of a relaxed
+          structure.
+      free_molecules:
+        type: "species to limits"
+        default: "the reaction's own declaration"
+        summary: >-
+          The limits by which a molecule that has formed is told from a ligand, for reservoir
+          species of the reaction.
+        details: |
+          For example `{O2: {max_bond_A: {O-O: 1.26}, min_metal_distance_A: 2.2}}`. Without it the
+          reaction's own declaration applies (oxygen evolution: O2 with O–O at most 1.26 Å and no
+          O inside the lower `M-O` edge); `{O2: false}` switches the reading off, and a species
+          the reaction did not declare can be given limits here
+          ([a molecule that has formed](../extend/species.md#a-molecule-that-has-formed)).
+      read_by_position:
+        type: "true or false"
+        default: "true"
+        summary: >-
+          When atoms changed places in a relaxed structure, read each site by the atom that sits on
+          it; `false` reads by the names of the atoms only, and such a structure waits for a
+          decision.
+        details: |
+          See [atoms that changed places](../user-guide/checking-results.md#atoms-that-changed-places). Like
+          every setting it is copied into the campaign when it is generated: `collect` and
+          `review` read the `config.json` of the campaign, so for a campaign that exists the key is
+          set there, under `topology`.
+      follow_slab:
+        type: "true or false"
+        default: "true"
+        summary: >-
+          Compare the bonds between the metals and the atoms of the slab outside the frequency
+          region with the start as well; a structure in which one changed waits for a decision.
+        details: |
+          `false` follows the atoms of the sites and adsorbates only
+          ([when the slab itself changed](../user-guide/checking-results.md#when-the-slab-itself-changed)).
+          For a campaign that exists the key is set in its `config.json`, like
+          `read_by_position`. Both take `true` or `false`; any other value in a `config.json`
+          edited by hand (`"false"` in quotes) is reported by `review` with every structure
+          instead of being read as on.
+
+  - section: geometry
+    title: geometry
+    about: >-
+      Symmetry, and the search that builds the starting structures
+      ([starting structures](../science/starting-structures.md)).
+    keys:
+      symmetry_reduction:
+        type: "true or false"
+        summary: >-
+          Compute one representative of lattice-translation images, and never keep two starts of
+          an intermediate that a rotation or mirror of the slab maps onto each other (needs
+          spglib).
+      symmetry_tolerance_A:
+        type: "number"
+        unit: "Å"
+        summary: >-
+          The largest atom displacement for a translation, rotation or mirror to count as a
+          symmetry.
+        details: |
+          `inspect` and `generate` name a translation that the slab misses by more than this and by
+          less than 0.5 Å, with the largest distance: a larger tolerance uses it, which is right
+          where the difference is the noise of a relaxation and wrong where the two parts of the
+          slab differ. The translations that are used form a closed set (any two combine into one
+          that is used): one that fits by itself is left out when it would combine with those in
+          use into a shift that does not fit, and is named with that reason
+          ([the reference surface and its sites](../science/sites.md)).
+      merge_sites_within_A:
+        type: "number"
+        unit: "Å"
+        default: "none"
+        summary: >-
+          For a campaign on a surface: a lattice translation merges intermediates only when the
+          surface agrees between the sites it relates within this distance.
+        details: |
+          This applies to a picked surface, or a slab file that carries adsorbates. A translation
+          under which the surface differs merges nothing, so every site it relates is computed. A
+          value below `symmetry_tolerance_A` acts as that tolerance. Without the key, sites that
+          the pattern of the surface makes equivalent are always computed once, and `generate`
+          names the pairs of sites that differ by more than 0.5 Å, with what differs (which
+          hydrogen donates a hydrogen bond on one site and not on the other) and this line as the
+          way to compute each ([surface first](../user-guide/surface-first.md)).
+      symmetry_moment_tolerance_muB:
+        type: "number"
+        unit: "μB"
+        default: "exact; `init` writes 0.05"
+        summary: >-
+          How far apart two starting moments given atom by atom (`vasp.magmom_by_id`) may be and
+          still count as the same for symmetry.
+        details: |
+          Moments copied from a finished run differ in their last decimals between atoms that are
+          equivalent; without the key only identical values are the same, and such a map switches
+          the merging of intermediates off. With the key a lattice translation of the slab is used
+          when every atom and its image start within the tolerance, and so is a rotation or mirror
+          for the starts and the pre-screened structures. Only atoms that an operation maps onto
+          each other are compared. The operations that are used form a closed set (any two combine
+          into one that is used), so an atom and every atom they take it to start within the
+          tolerance of each other; one that passes by itself is left out when it would combine
+          with those in use into one that does not pass (`generate` names a translation that is
+          left out, with the reason). Where more than one closed set would do, the operations are
+          taken in the order in which they are found.
+
+          For an atom of the slab the moment is the one it starts with (by ID, else by element,
+          else the default), so an atom named with the value its element has anyway makes no
+          difference; an entry for an atom of an adsorbate (`d_m0038`) is compared with the entry
+          of its image, and both must be named. The moments are written as given: the tolerance
+          changes what is merged, not a start. `generate` gives the largest difference it took as
+          the same. Without `vasp.magmom_by_id` the key changes nothing. 0.05 is a starting value,
+          not a fitted one.
+      pair_max_distance_A:
+        type: "number"
+        unit: "Å"
+        summary: >-
+          The older place of `scope.pair_max_distance_A`, read only when the scope does not set
+          it; 3.3 Å when neither does.
+      anchor_min_M_O_X_angle_deg:
+        type: "number"
+        unit: "°"
+        default: "100"
+        summary: >-
+          The smallest M–O–X angle for atoms bonded to a metal-coordinated O.
+        details: |
+          At an O bridging two metals in their plane it is lowered to the best angle less 5°.
+      clash_floors_A:
+        type: "pair to distance"
+        unit: "Å"
+        default: "H-H 1.5, O-H 1.5, O-O 2.2, M-H 1.8, M-O 1.6, S-any 2.0, X-any 2.0, default 1.35"
+        summary: >-
+          The closest two atoms that are not bonded may come when an atom is added or moved
+          (S: spectator cations, X: halogens).
+      side_on_OO:
+        type: "true or false"
+        default: "true"
+        summary: >-
+          Start an adsorbate that can bind side-on (a dioxygen on a single metal) that way too,
+          besides end-on.
+        details: |
+          When no side-on orientation keeps to `clash_floors_A`, `generate` says so with the
+          nearest miss.
+      coupled_pair_lift_A:
+        type: "number"
+        unit: "Å"
+        default: "0.50"
+        summary: >-
+          How far the two atoms of a coupled pair (O–O of two neighbouring sites) are lifted off
+          the surface in its first start; the further starts use 1.5 and 2 times this.
+      coupled_pair_bonded:
+        type: "true or false"
+        default: "absent; `init` writes true"
+        summary: >-
+          `true`: the two atoms of a coupled pair start at bonding distance from their sites.
+          Absent or `false`: the pair is centred between its two sites and lifted.
+        details: |
+          With `true` the pair keeps its axis and bond length and is moved along the axis and
+          lifted to where each atom is as near as possible to the sum of the covalent radii from
+          the nearest metal of its own site, keeping the other metals it was bound to where it can,
+          never closer than 1.65 Å to a metal; the further starts are that placement lifted by half
+          and one `coupled_pair_lift_A`, and one that would leave its metals is not built. A pair
+          for which every such placement clashes with a neighbour is built as without the key, so
+          no intermediate loses its start.
+
+          Absent or `false`: the pair is centred between its two sites and lifted by
+          `coupled_pair_lift_A`, which can start an atom farther from its metals
+          than the checks count as a bond in a start (2.35 Å for M–O); `generate` says how many
+          starts that concerns.
+      orientation_search:
+        type: "section"
+        default: "azimuth_step_deg 15; OH_tilts_deg [20, 35, 50]; OO_tilts_deg [35, 55, 70]; OOH_H_torsion_step_deg 30; H2O_tilts_deg [0, 25, 50]; H2O_roll_step_deg 15; variants_per_site 2; hbond_bonus 0.15; hbond_free_min_A 2.8; hbond_acceptor_variants 2; clearance_cap_A 0.6; beam_width 6; diversity_min_displacement_A 0.75"
+        summary: >-
+          The search that places new atoms; `mechanet init` writes these values into
+          project.yaml. Unknown keys are reported and ignored.
+        details: |
+          `hbond_free_min_A` makes the kept starts differ in kind (one donates a hydrogen bond, one
+          has its H farther than this from every acceptor); a project file without the key, or
+          with `null`, keeps the best-scoring starts as every campaign before it did.
+          `hbond_acceptor_variants` adds up to that many further starts to an intermediate, each
+          donating a hydrogen bond to a neighbour that no start before it donates to (kinds of
+          neighbour first, a reactive site before a lattice atom); it needs `hbond_free_min_A`,
+          and a project file without the key, or with 0 or `null`, builds no such start.
+          `generate` names the rules that are off because their key is absent. Two more keys are
+          read when given: `all_orders_up_to` (3), the number of sites to orient up to which every
+          placement order is tried, and `hbond_acceptors` (a list of elements such as `[O, N]`),
+          the acceptors the `hbond_bonus` counts (oxygen when absent).

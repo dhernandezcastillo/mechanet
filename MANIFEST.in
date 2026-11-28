@@ -1,0 +1,9 @@
+# The source distribution carries everything needed to run the test suite and the examples.
+include README.md LICENSE CHANGELOG.md CITATION.cff
+graft docs
+graft examples
+graft tests
+prune docs/_build
+prune docs/_generated
+prune docs/reference/commands
+global-exclude __pycache__ *.py[cod] .DS_Store

@@ -1,0 +1,12 @@
+$ mechanet generate --on n_m0038OH_m0046OH_69d918
+campaign: .../ruo2/on_n_m0038OH_m0046OH_69d918
+  on the surface n_m0038OH_m0046OH_69d918: terminal 2 OH | bridge 2 O (n_m0038OH_m0046OH_69d918)
+  5 finished calculations of 4 intermediates copied from .../ruo2/coverage; 2 new intermediates start from the relaxed surface (n_m0038OH_m0046OH_69d918__v1)
+  candidate nodes: 10
+  computed nodes: 6
+  symmetry equivalent nodes: 4
+  unique initial structures: 13
+  proposed edges: 12
+  complete stoichiometric cycles: 4
+  symmetry unique cycles: 2
+  2 starts point at a neighbour that no other start of the intermediate donates a hydrogen bond to (hbond_acceptor_variants: 2); 3 neighbours within reach got no start of their own (build_report.json: start_kinds)

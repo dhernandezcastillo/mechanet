@@ -1,0 +1,9 @@
+$ mechanet collect
+collected 11 states into .../ruo2/campaign/analysis
+  valid: 11 02_final relaxations, 11 electronic energies, 7 free energies (05_freq)
+  not run yet: 0; relaxed into another intermediate: 0
+  energies: 02_final E0 at the 02_final geometry; 05_freq at the same geometry with the 02_final Hamiltonian (frequency.central = final)
+  note: vasp.first_loop_nelm: in 22 of 22 attempts of the relaxation stages the first electronic loop ran alone before any atom moved. Of the 22 loops that ran, 22 converged (3 steps). Of the 22 relaxations that were compared with their loop, 0 went on in another magnetic state than the loop had reached.
+  note: vasp.restart = carry: 11 runs started from the electronic state of the run before them, 0 from its charge density and 11 from its magnetic moments alone. Of the runs that were compared with the state they were given, the magnetic state changed at 0 of 0 with the density and at 0 of 11 with the moments alone. The moments of 11 of the 11 were multiplied by vasp.carried_moment_factor (1.2) before they started the run. No charge density because: 01_loose wrote no CHGCAR of its own (the one in its folder is that of its first electronic loop) (11).
+  limits: Partial Hessians do not prove stability in frozen degrees of freedom. Electronic continuation does not prove a global magnetic ground state. Connectivity diagnostics require review for transformed products.
+  files: states.csv (each state, and why it is not valid), states.json, magnetic_moments.csv, frequencies.csv, qc.json

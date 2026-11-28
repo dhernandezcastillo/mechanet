@@ -1,0 +1,35 @@
+$ mechanet status
+RuO2_110: 38 states, target 02_final (as last submitted; 02_final where never submitted)
+SLURM: 10 job(s) of this campaign (5 running, 5 queued)
+
+  ✓ finished 11   ▶ running 5   ◷ queued 5
+  ↻ to continue 3   ! needs you 2   ⋅ not started 12
+
+Intermediates: 10 of 16 have a finished structure
+Cycles (12 symmetry-unique): 5 with every intermediate finished, 7 partly, 0 not yet
+  3 of the 5 complete held up: an intermediate has no structure the last collect accepted (mechanet review)
+  aem                          2 cycles: 2 complete, 0 partly, 0 not yet
+  bifunctional                10 cycles: 3 complete, 7 partly, 0 not yet
+
+Needs you:
+  n_0016OH_m0046OOH_4825b2__v2  02_final failed: Final geometry did not reach its ionic convergence criterion; use --retry
+  n_m0038OH_m0046OOH_a3e122__v2  01_loose failed: The first electronic loop, run alone, did not end normally (VASP launcher returned 1): no atom was moved and the relaxation was not started; use --retry
+
+Finished, but not accepted at the last collect (mechanet review shows why and what to do):
+  n_m0038OH_9b2a79__v1  *OH₃₈: relaxed into *O₃₈ · μ-OH₁₉, image of *O₄₆ · μ-OH₁₆
+
+Jobs:
+       48214  RUNNING        9:41:07  n_0016OH_m0046OO_55b6d7__v1  *OO₄₆ · μ-OH₁₆
+       48215  RUNNING        6:15:52  n_0016OH_m0046OO_55b6d7__v2  *OO₄₆ · μ-OH₁₆
+       48234  RUNNING        0:22:10  n_m0038OOH_5560a2__v3  *OOH₃₈
+       48229  RUNNING        1:48:33  n_m0038OO_f306e8__v2  *OO₃₈
+       48221  RUNNING        3:02:19  n_m0038O_m0046OH_b61ae9__v1  *O₃₈ · *OH₄₆
+       48216  PENDING           0:00  n_0016OH_m0046OO_55b6d7__v3  *OO₄₆ · μ-OH₁₆
+       48230  PENDING           0:00  n_m0038OO_f306e8__v3  *OO₃₈
+       48231  PENDING           0:00  n_m0038OO_f306e8__v4  *OO₃₈
+       48222  PENDING           0:00  n_m0038O_m0046OH_b61ae9__v2  *O₃₈ · *OH₄₆
+       48220  PENDING           0:00  n_m0038O_m0046O_45a0e8__v1  *O₃₈ · *O₄₆
+
+Page with every cycle, its steps and its structures: campaign/status.html
+State lists for --states @FILE: mechanet status --list {finished,running,queued,active,continue,attention,not-started,todo}
+Every cycle with its progress: mechanet status --cycles; its steps: mechanet show-cycle ID

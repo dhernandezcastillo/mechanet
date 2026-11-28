@@ -1,0 +1,384 @@
+/* MechaNet's look for the PyData Sphinx Theme: colours, code font, and the pieces the pages use. */
+
+/* ---- Palette: the colours of `mechanet status` and one highlight colour, each with a dark shade ---- */
+:root {
+  --mn-blue: #2a78d6;
+  --mn-orange: #eb6834;
+  --mn-green: #0ca30c;
+  --mn-amber: #fab219;
+  --mn-red: #d03b3b;
+  --mn-edge: #c3c2b7;
+  --mn-tint: rgba(42, 120, 214, 0.08);
+  /* Elements of the 3D views, and their background */
+  --mn-el-H: #f2f2ee;
+  --mn-el-O: #e2453c;
+  --mn-el-Ru: #2a8f8f;
+  --mn-el-Ir: #3f6fb5;
+  --mn-el-Pt: #b3b3c2;
+  --mn-el-Cl: #3fae4f;
+  --mn-el-other: #a3a29b;
+  --mn-viewer-bg: #f7f8f9;
+  /* The workflow picture and the method picture: three bands (laptop, cluster, analysis) */
+  --mn-wf-frame: #fbfbf9;
+  --mn-wf-frame-line: #e1e0d9;
+  --mn-wf-box: #ffffff;
+  --mn-wf-box-line: #d4d2ca;
+  --mn-wf-arrow: #8d8b84;
+  --mn-wf-laptop: #f1f0ec;
+  --mn-wf-laptop-line: #e1e0d9;
+  --mn-wf-laptop-accent: #52514e;
+  --mn-wf-cluster: #ebf2fb;
+  --mn-wf-cluster-line: #d3e2f4;
+  --mn-wf-cluster-accent: #1f62b4;
+  --mn-wf-analysis: #ecf6ec;
+  --mn-wf-analysis-line: #d2e8d3;
+  --mn-wf-analysis-accent: #17761a;
+}
+html[data-theme="dark"] {
+  --mn-blue: #3987e5;
+  --mn-orange: #d95926;
+  --mn-edge: #4b4b47;
+  --mn-tint: rgba(57, 135, 229, 0.14);
+  --mn-el-H: #e8e8e3;
+  --mn-el-O: #f0574d;
+  --mn-el-Ru: #3aa8a8;
+  --mn-el-Ir: #5b8ad0;
+  --mn-el-Pt: #c4c4d2;
+  --mn-el-Cl: #4fc160;
+  --mn-el-other: #b4b3ac;
+  --mn-viewer-bg: #1a1f26;
+  --mn-wf-frame: #181c22;
+  --mn-wf-frame-line: #2e353f;
+  --mn-wf-box: #222832;
+  --mn-wf-box-line: #3d4653;
+  --mn-wf-arrow: #7f8996;
+  --mn-wf-laptop: #20242b;
+  --mn-wf-laptop-line: #343a43;
+  --mn-wf-laptop-accent: #6b6a65;
+  --mn-wf-cluster: #15233a;
+  --mn-wf-cluster-line: #233a5c;
+  --mn-wf-cluster-accent: #2f74c9;
+  --mn-wf-analysis: #142819;
+  --mn-wf-analysis-line: #22442a;
+  --mn-wf-analysis-accent: #2b8a33;
+}
+
+/* The theme's colours replaced by MechaNet's blue and orange */
+html[data-theme="light"] {
+  --pst-color-primary: #2a78d6;
+  --pst-color-primary-bg: #e8f1fc;
+  --pst-color-secondary: #eb6834;
+  --pst-color-secondary-bg: #fdeee7;
+  --pst-color-link: #2a78d6;
+  --pst-color-link-hover: #1c5cab;
+  --pst-color-inline-code: #1d3f6e;
+  --pst-color-inline-code-links: #2a78d6;
+  --pst-color-accent: #eb6834;
+}
+html[data-theme="dark"] {
+  --pst-color-primary: #3987e5;
+  --pst-color-primary-bg: #13294a;
+  --pst-color-secondary: #d95926;
+  --pst-color-secondary-bg: #3a1d10;
+  --pst-color-link: #6da7ec;
+  --pst-color-link-hover: #9ec5f4;
+  --pst-color-inline-code: #b7d3f6;
+  --pst-color-inline-code-links: #6da7ec;
+  --pst-color-accent: #d95926;
+}
+
+/* A code font with subscript digits (*OH₃₈) first in each system's list */
+html {
+  --pst-font-family-monospace: ui-monospace, "Cascadia Mono", "SF Mono", SFMono-Regular, Menlo, "DejaVu Sans Mono",
+    "Liberation Mono", Consolas, monospace;
+}
+
+/* Text and surface colours of the theme, under MechaNet's names (with the light ones as a fallback:
+   without JavaScript the theme sets no colours, and the drawings still need theirs) */
+body {
+  --mn-fg: var(--pst-color-text-base, #222832);
+  --mn-fg2: var(--pst-color-text-muted, #48566b);
+  --mn-bg: var(--pst-color-background, #ffffff);
+  --mn-card: var(--pst-color-on-background, #ffffff);
+  --mn-border: var(--pst-color-border, #d1d5da);
+  --sd-color-primary: var(--mn-blue);
+  --sd-color-primary-highlight: #1c5cab;
+  --sd-color-primary-text: #ffffff;
+  --sd-color-secondary: #6b6a65;
+  --sd-color-secondary-highlight: #52514e;
+  --sd-color-secondary-text: #ffffff;
+}
+
+/* ---- Home page ---- */
+h1:has(+ .mn-hero) { font-size: 2.9rem; font-weight: 750; margin-bottom: 0.4rem; }
+.mn-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 2rem; align-items: center; margin: 0 0 2.2rem; }
+.mn-hero .mn-lede { font-size: 1.32rem; line-height: 1.35; font-weight: 600; color: var(--mn-fg); margin-top: 0; }
+.mn-hero p { font-size: 1.04rem; color: var(--mn-fg2); }
+.mn-hero-art { text-align: center; }
+.mn-hero-net { width: 100%; height: auto; max-width: 560px; }
+.mn-hero-art p { font-size: 0.86rem; margin-top: 0.3rem; }
+@media (max-width: 900px) { .mn-hero { grid-template-columns: 1fr; } }
+.mn-buttons > p { display: inline-block; margin: 0.25rem 0.45rem 0.25rem 0; }
+
+/* The network drawing: one column per number of (H+ + e-) pairs released from the reference surface */
+.mn-edge { stroke: var(--mn-edge); stroke-width: 1.1; fill: none; }
+.mn-edge-on { stroke: var(--mn-orange); stroke-width: 3.2; stroke-linecap: round; }
+.mn-node { fill: var(--mn-blue); stroke: var(--mn-bg); stroke-width: 2; }
+.mn-node-on { fill: var(--mn-orange); }
+.mn-col { stroke: var(--mn-border); stroke-width: 1; stroke-dasharray: 2 4; }
+.mn-axis-tick, .mn-axis-title { fill: var(--mn-fg2); font: 14.5px system-ui, -apple-system, "Segoe UI", sans-serif; }
+.mn-axis-tick { font-weight: 600; font-size: 16px; }
+.mn-hero-label { font: 600 17px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg);
+  paint-order: stroke; stroke: var(--mn-bg); stroke-width: 4px; stroke-linejoin: round; }
+
+/* The method as numbered, linked steps that wrap to the width (science/index, science/overview) */
+.mn-chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 1rem 0 1.6rem;
+  counter-reset: mn-chain; }
+.mn-chain-step { counter-increment: mn-chain; display: block; border: 1px solid var(--mn-border); border-radius: 10px;
+  background: var(--mn-card); padding: 0.6rem 0.75rem 0.7rem; text-decoration: none !important; color: var(--mn-fg) !important; }
+.mn-chain-step:hover { border-color: var(--mn-blue); }
+.mn-chain-step::before { content: counter(mn-chain); display: inline-flex; align-items: center; justify-content: center;
+  width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--mn-blue); color: #ffffff; font-size: 0.78rem;
+  font-weight: 700; margin-bottom: 0.35rem; }
+.mn-chain-step b { display: block; font-size: 0.93rem; margin-bottom: 0.15rem; }
+.mn-chain-step span { display: block; font-size: 0.82rem; color: var(--mn-fg2); line-height: 1.35; }
+
+/* "(`name`)" after a family's title stays on one line on a wide screen */
+@media (min-width: 700px) { h1 .mn-name { white-space: nowrap; } }
+
+/* The VASP stages (science/stages) */
+.mn-stage-box { fill: var(--mn-card); stroke: var(--mn-edge); stroke-width: 1.5; }
+.mn-stage-optional { stroke-dasharray: 5 4; }
+.mn-stage-name { font: 600 15px ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; fill: var(--mn-fg); }
+.mn-stage-note { font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg2); }
+
+/* Cycle drawings (mechanism family pages) */
+.mn-cycle { width: 100%; height: auto; display: block; margin: 0.6rem auto 0.2rem; }
+.mn-ring { max-width: 640px; }
+.mn-box { fill: var(--mn-card); stroke: var(--mn-edge); stroke-width: 1.5; }
+.mn-box-release { stroke: var(--mn-orange); stroke-width: 2.4; }
+.mn-box-label { font: 600 20px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg); }
+.mn-ring-label { font-size: 14px; }
+.mn-step { stroke: var(--mn-fg2); stroke-width: 1.6; fill: none; }
+.mn-arrowhead { fill: var(--mn-fg2); }
+.mn-step-badge { fill: var(--mn-bg); stroke: var(--mn-edge); stroke-width: 1.2; }
+.mn-step-number { font: 600 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg2); }
+
+/* Decision charts (user guide) */
+.mn-decision { max-width: 780px; }
+.mn-dec-question { fill: var(--mn-tint); stroke: var(--mn-blue); stroke-width: 1.4; }
+.mn-dec-action { fill: none; stroke: var(--mn-edge); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.mn-dec-head { font: 600 13.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg); }
+.mn-dec-text { font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg); }
+.mn-dec-code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.mn-dec-green { fill: #0ca30c; }
+.mn-dec-amber { fill: #fab219; }
+.mn-dec-red { fill: #d03b3b; }
+.mn-dec-grey { fill: #a8a79e; }
+
+/* ---- Page templates (see _skeletons/) ---- */
+/* "In one paragraph" at the top of an explanation */
+div.admonition.mn-summary { border-left: 4px solid var(--mn-blue) !important; border-color: var(--mn-blue); background: var(--mn-tint); box-shadow: none; }
+div.admonition.mn-summary > .admonition-title { background: transparent !important; color: var(--mn-fg2) !important; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+div.admonition.mn-summary > .admonition-title::before,
+div.admonition.mn-summary > .admonition-title::after { display: none !important; }
+div.admonition.mn-summary > p:not(.admonition-title) { font-size: 1.03rem; }
+
+/* "Check": what a tutorial reader should see now */
+div.admonition.mn-check { border-left: 4px solid var(--mn-green) !important; border-color: var(--mn-green); }
+div.admonition.mn-check > .admonition-title { color: var(--mn-green) !important; }
+
+/* Needs / you learn / result, at the top of a tutorial */
+.mn-chips > p { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
+.mn-chips .sd-badge { font-size: 0.82rem; font-weight: 500; }
+
+/* Captions under drawings */
+.mn-figcap { font-size: 0.88rem; color: var(--mn-fg2); margin-top: 0; }
+
+/* ---- Reference pages: filter box, setting cards, literature entries ---- */
+.mn-filter-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 0.4rem 0 1.2rem; }
+.mn-filter { width: 100%; max-width: 420px; padding: 0.45rem 0.7rem; border: 1px solid var(--mn-border); border-radius: 8px;
+  background: var(--mn-card); color: var(--mn-fg); font-size: 0.95rem; }
+#mn-filter-count { color: var(--mn-fg2); font-size: 0.88rem; }
+.mn-setting { border: 1px solid var(--mn-border); border-radius: 10px; padding: 0.7rem 1rem 0.2rem; margin: 0 0 0.75rem; background: var(--mn-card); }
+.mn-setting > p { margin: 0.25rem 0 0.6rem; }
+.mn-setting-head { display: flex; gap: 0.7rem; align-items: baseline; flex-wrap: wrap; }
+.mn-setting-head code.mn-key { font-weight: 700; font-size: 0.98rem; background: none; border: none; padding: 0; color: var(--mn-fg); }
+.mn-meta { font-size: 0.85rem; color: var(--mn-fg2); }
+.mn-meta b { color: var(--mn-fg); font-weight: 600; }
+.mn-setting .mn-details { margin: 0 0 0.7rem; }
+.mn-ref { border-left: 3px solid var(--mn-border); padding: 0.1rem 0 0.1rem 0.9rem; margin: 0 0 1.1rem; }
+.mn-ref > p { margin: 0.2rem 0; }
+
+/* ---- Cards ---- */
+.sd-card-img-top { border-bottom: 1px solid var(--mn-border); background: #ffffff; }
+
+/* Commands in a table stay on one line (no break inside --flags) */
+.mn-nowrap-code code { white-space: nowrap; }
+
+/* ---- The status squares of the page `mechanet status` writes, for the legend in the docs ---- */
+.mn-sq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 3px;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: -0.12em;
+}
+.mn-finished { background: #0ca30c; color: #ffffff; }
+.mn-running { background: #2a78d6; color: #ffffff; }
+.mn-queued { border: 2px solid #2a78d6; color: #2a78d6; font-size: 0.65em; }
+.mn-continue { background: #fab219; color: #0b0b0b; }
+.mn-attention { background: #d03b3b; color: #ffffff; }
+.mn-not_started { border: 1.5px solid #a8a79e; }
+.mn-no_structure { border: 1.5px dashed #898781; color: #898781; font-size: 0.65em; }
+/* A finished structure that the last collect did not accept (status page: ? with a red ring) */
+.mn-flag { box-shadow: inset 0 0 0 2px #d03b3b; }
+
+/* ---- The home page's network drawing as a door to the explorer ---- */
+.mn-door { display: block; position: relative; border-radius: 12px; color: inherit !important; text-decoration: none !important; }
+.mn-door-tag { position: absolute; top: 0.2rem; right: 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--mn-blue);
+  background: var(--mn-bg); border: 1px solid var(--mn-border); border-radius: 999px; padding: 0.12rem 0.7rem; }
+.mn-door:hover .mn-door-tag, .mn-door:focus-visible .mn-door-tag { border-color: var(--mn-blue); background: var(--mn-tint); }
+.mn-door:hover .mn-edge-on { stroke-width: 4; }
+.mn-door:focus-visible { outline: 2px solid var(--mn-blue); outline-offset: 4px; }
+
+/* ---- The network explorer (science/network): two lists, the drawing, a panel ---- */
+.mn-explorer { container-type: inline-size; margin: 0.6rem 0 1.4rem; }
+.mn-explorer:not(.mn-js) .mn-ex-controls, .mn-explorer:not(.mn-js) .mn-ex-panel { display: none; }
+.mn-ex-controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; margin: 0 0 0.6rem; }
+.mn-ex-field { display: flex; flex-direction: column; gap: 0.2rem; flex: 1 1 15rem; min-width: 0; margin: 0;
+  font-size: 0.82rem; font-weight: 600; color: var(--mn-fg2); }
+.mn-ex-field select { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid var(--mn-border); border-radius: 8px;
+  background: var(--mn-card); color: var(--mn-fg); font-size: 0.92rem; font-weight: 400; }
+.mn-ex-field select:focus-visible { outline: 2px solid var(--mn-blue); outline-offset: 1px; }
+.mn-ex-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+@container (min-width: 720px) {
+  .mn-explorer.mn-js .mn-ex-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .mn-explorer.mn-js .mn-ex-graph { position: sticky; top: calc(var(--pst-header-height, 4rem) + 0.5rem); }
+}
+.mn-net { display: block; width: 100%; height: auto; }
+.mn-net .mn-edge, .mn-net .mn-node { transition: opacity 0.2s; }
+.mn-net-dim .mn-edge { opacity: 0.5; }
+.mn-net-dim .mn-node:not(.mn-node-on) { fill: color-mix(in srgb, var(--mn-blue) 45%, var(--mn-bg)); }
+.mn-net-dim .mn-node.mn-node-image:not(.mn-node-on) { fill: var(--mn-bg);
+  stroke: color-mix(in srgb, var(--mn-blue) 50%, var(--mn-bg)); }
+.mn-node-image { fill: var(--mn-bg); stroke: var(--mn-blue); stroke-width: 1.8; }
+.mn-node-image.mn-node-on { fill: var(--mn-bg); stroke: var(--mn-orange); }
+.mn-node-picked, .mn-net-dim .mn-node.mn-node-picked { stroke: var(--mn-fg); stroke-width: 3; }
+.mn-edge-near { stroke: var(--mn-blue); stroke-width: 1.8; opacity: 1 !important; }
+.mn-ring-step { stroke: var(--mn-orange); stroke-width: 3; fill: none; stroke-linecap: round; }
+.mn-ring-chemical { stroke-dasharray: 6 5; }
+.mn-ring-arrowhead { fill: var(--mn-orange); }
+.mn-net-label { font: 600 13.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--mn-fg); paint-order: stroke;
+  stroke: var(--mn-bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.mn-hit { fill: transparent; cursor: pointer; }
+.mn-net .mn-axis-tick { font-size: 17px; }
+.mn-net .mn-axis-title { font-size: 16px; }
+@container (max-width: 520px) {
+  .mn-net-label { font-size: 22px; stroke-width: 6px; }
+  .mn-net .mn-axis-tick { font-size: 24px; }
+  .mn-net .mn-axis-title { font-size: 20px; }
+}
+.mn-explorer:not(.mn-js) .mn-hit { cursor: default; }
+.mn-ex-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0.3rem 0 0; font-size: 0.82rem; color: var(--mn-fg2); }
+.mn-ex-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.mn-ex-legend svg { height: 1em; width: auto; overflow: visible; }
+.mn-ex-panel { border: 1px solid var(--mn-border); border-radius: 10px; background: var(--mn-card); padding: 0.7rem 0.9rem;
+  min-width: 0; font-size: 0.92rem; }
+.mn-ex-panel section + section { border-top: 1px solid var(--mn-border); margin-top: 0.7rem; padding-top: 0.6rem; }
+.mn-ex-panel p { margin: 0.25rem 0; }
+.mn-ex-kicker { font-size: 0.72rem !important; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mn-fg2); }
+.mn-ex-title { font-size: 1.05rem; line-height: 1.3; margin: 0.1rem 0 0.25rem; }
+.mn-ex-label { font-size: 1.35rem; }
+.mn-ex-meta { color: var(--mn-fg2); font-size: 0.86rem; }
+.mn-ex-meta code { font-size: 0.8rem; }
+.mn-ex-hint { color: var(--mn-fg2); font-style: italic; }
+.mn-ex-sites { margin: 0.2rem 0 0.4rem; padding-left: 1.1rem; font-size: 0.84rem; color: var(--mn-fg2); }
+.mn-ex-steps { margin: 0.3rem 0 0.4rem; padding-left: 1.4rem; font-size: 0.86rem; }
+.mn-ex-steps li { margin: 0.15rem 0; }
+.mn-ex-kind { margin-left: 0.45rem; font-size: 0.74rem; color: var(--mn-fg2); }
+.mn-ex-chip { font: inherit; font-size: 0.8rem; line-height: 1.3; margin: 0.12rem 0.25rem 0.12rem 0; padding: 0.1rem 0.5rem;
+  border: 1px solid var(--mn-border); border-radius: 999px; background: var(--mn-bg); color: var(--mn-fg); cursor: pointer;
+  text-align: left; overflow-wrap: anywhere; }
+.mn-ex-chip:hover, .mn-ex-chip:focus-visible { border-color: var(--mn-blue); }
+.mn-ex-chip[aria-pressed="true"] { border-color: var(--mn-blue); background: var(--mn-tint); color: var(--mn-blue); }
+.mn-ex-starts { margin: 0.5rem 0 0.2rem; }
+.mn-viewer.mn-viewer-panel { margin: 0.3rem 0 0; max-width: 440px; }
+.mn-viewer-panel .mn-viewer-caption { text-align: left; }
+
+/* ---- 3D views of a slab and its starts (mn-viewer.js); the still picture without JavaScript ---- */
+.mn-viewer { margin: 0.6rem 0 1rem; min-width: 0; }
+.mn-viewer-stage { border: 1px solid var(--mn-border); border-radius: 10px; background: var(--mn-viewer-bg); overflow: hidden; }
+.mn-viewer-still { display: block; width: 100%; height: auto; }
+.mn-viewer-live .mn-viewer-still { display: none; }
+/* pan-y: a finger moving up or down scrolls the page; sideways, or two fingers, it turns or zooms the picture */
+.mn-viewer-canvas { display: block; touch-action: pan-y; cursor: grab; }
+.mn-viewer-canvas.mn-dragging { cursor: grabbing; }
+.mn-viewer-canvas:focus-visible { outline: 2px solid var(--mn-blue); outline-offset: -2px; border-radius: 10px; }
+.mn-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 0.35rem; }
+.mn-viewer-button { font: inherit; font-size: 0.8rem; padding: 0.1rem 0.55rem; border: 1px solid var(--mn-border);
+  border-radius: 6px; background: var(--mn-card); color: var(--mn-fg); cursor: pointer; }
+.mn-viewer-button:hover, .mn-viewer-button:focus-visible { border-color: var(--mn-blue); }
+.mn-viewer-button[aria-pressed="true"] { border-color: var(--mn-blue); color: var(--mn-blue); }
+.mn-viewer-hint { font-size: 0.8rem; color: var(--mn-fg2); }
+.mn-viewer-caption { font-size: 0.86rem; color: var(--mn-fg2); margin-top: 0.3rem; line-height: 1.35; }
+.mn-viewer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1rem; margin: 0.3rem 0 1.2rem; }
+@media (max-width: 360px) { .mn-viewer-grid { grid-template-columns: minmax(0, 1fr); } }
+.mn-viewer-grid .mn-viewer { margin: 0; }
+.mn-starts-head { margin: 0.8rem 0 0.2rem; }
+.mn-starts-head span { color: var(--mn-fg2); font-size: 0.85rem; }
+.mn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; align-items: start; }
+.mn-viewer-still .mn-ads { stroke: var(--mn-fg); stroke-width: 1.6; }
+.mn-cellbox { stroke: var(--mn-fg2); stroke-opacity: 0.55; stroke-width: 1; stroke-dasharray: 4 4; }
+.mn-site { fill: none; stroke-width: 2.4; }
+.mn-site-bridge { stroke: var(--mn-orange); }
+.mn-site-terminal { stroke: var(--mn-blue); }
+.mn-site-open_metal { stroke: var(--mn-green); }
+.mn-site-empty { stroke-dasharray: 3 3; }
+.mn-site-tag { font: 600 12px system-ui, -apple-system, "Segoe UI", sans-serif; paint-order: stroke; stroke: var(--mn-viewer-bg);
+  stroke-width: 3.5px; stroke-linejoin: round; fill: var(--mn-blue); }
+.mn-tag-bridge { fill: var(--mn-orange); }
+.mn-tag-open_metal { fill: var(--mn-green); }
+
+/* ---- The workflow (home, tutorials) and the method in one picture (get started), inline ---- */
+.mn-wf-inline { margin: 0.8rem 0 0.6rem; }
+.mn-wf { display: block; width: 100%; height: auto; max-width: 760px; margin: 0 auto; }
+.mn-wf-narrow { display: none; }
+@media (max-width: 640px) {
+  .mn-wf-wide { display: none; }
+  .mn-wf-narrow { display: block; max-width: 440px; }
+}
+.mn-wf text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.mn-wf .mn-wf-cmd, .mn-wf .mn-mt-cmd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.mn-wf-frame { fill: var(--mn-wf-frame); stroke: var(--mn-wf-frame-line); }
+.mn-wf-band.mn-wf-laptop { fill: var(--mn-wf-laptop); stroke: var(--mn-wf-laptop-line); }
+.mn-wf-band.mn-wf-cluster { fill: var(--mn-wf-cluster); stroke: var(--mn-wf-cluster-line); }
+.mn-wf-band.mn-wf-analysis { fill: var(--mn-wf-analysis); stroke: var(--mn-wf-analysis-line); }
+.mn-wf-accent.mn-wf-laptop, .mn-wf-num.mn-wf-laptop { fill: var(--mn-wf-laptop-accent); }
+.mn-wf-accent.mn-wf-cluster, .mn-wf-num.mn-wf-cluster { fill: var(--mn-wf-cluster-accent); }
+.mn-wf-accent.mn-wf-analysis, .mn-wf-num.mn-wf-analysis { fill: var(--mn-wf-analysis-accent); }
+.mn-wf-num { stroke-width: 2; }
+.mn-wf-num.mn-wf-laptop { stroke: var(--mn-wf-laptop); }
+.mn-wf-num.mn-wf-cluster { stroke: var(--mn-wf-cluster); }
+.mn-wf-num.mn-wf-analysis { stroke: var(--mn-wf-analysis); }
+.mn-wf-title { fill: var(--mn-fg); font-weight: 650; }
+.mn-wf-note { fill: var(--mn-fg2); }
+.mn-wf-box { fill: var(--mn-wf-box); stroke: var(--mn-wf-box-line); stroke-width: 1; transition: stroke 0.15s; }
+.mn-wf-cmd { fill: var(--mn-fg); font-weight: 600; }
+.mn-wf-line { fill: var(--mn-fg2); }
+.mn-wf-numtext { fill: #ffffff; font-weight: 700; }
+.mn-wf-arrow { stroke: var(--mn-wf-arrow); stroke-width: 1.5; fill: none; }
+.mn-wf-arrowhead { fill: var(--mn-wf-arrow); }
+.mn-mt-title { fill: var(--mn-fg); font-weight: 650; }
+.mn-mt-cmd { fill: var(--mn-blue); }
+.mn-wf a { cursor: pointer; text-decoration: none; }
+.mn-wf a text { text-decoration: none; }
+.mn-wf a:hover .mn-wf-box, .mn-wf a:focus .mn-wf-box { stroke: var(--mn-blue); stroke-width: 2; }
+.mn-wf a:focus { outline: none; }
+.mn-wf a:focus-visible .mn-wf-box { stroke-width: 3; }

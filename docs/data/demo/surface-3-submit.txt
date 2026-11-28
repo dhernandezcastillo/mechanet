@@ -1,0 +1,17 @@
+$ mechanet submit coverage --execute
+submit: 13 state(s): 13 submitted
+state                         status     next stage  through  job
+----------------------------  ---------  ----------  -------  -----
+n_0016OH_0019OH_0ba001__v1    submitted  01_loose    final    48237
+n_0016OH_d3905d__v1           submitted  01_loose    final    48238
+n_0016OH_m0038O_12e18d__v1    submitted  01_loose    final    48239
+n_0016OH_m0038OH_cbe641__v1   submitted  01_loose    final    48240
+n_0016OH_m0046O_845654__v1    submitted  01_loose    final    48241
+n_0016OH_m0046OH_41add5__v1   submitted  01_loose    final    48242
+n_m0038O_d0b786__v1           submitted  01_loose    final    48243
+n_m0038O_m0046O_45a0e8__v1    submitted  01_loose    final    48244
+n_m0038O_m0046OH_b61ae9__v1   submitted  01_loose    final    48245
+n_m0038O_m0046OH_b61ae9__v2   submitted  01_loose    final    48246
+n_m0038OH_9b2a79__v1          submitted  01_loose    final    48247
+n_m0038OH_m0046OH_69d918__v1  submitted  01_loose    final    48248
+ref                           submitted  01_loose    final    48249

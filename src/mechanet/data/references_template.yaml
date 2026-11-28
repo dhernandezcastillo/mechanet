@@ -1,0 +1,15 @@
+# Molecular references for the computational hydrogen electrode (and the Cl2/Cl- couple for CER).
+#
+# Compute each molecule with the SAME functional, PAW datasets, ENCUT, dispersion and solvation
+# settings as the slab (no +U on these molecules), in a large box at the Gamma point with small
+# smearing and all atoms free: `mechanet references --molecules DIR` writes ready-to-run inputs,
+# and `mechanet references --collect DIR` reads the energies back into this file.
+#
+# A value is used only when it is given here; mechanet never substitutes literature numbers.
+temperature_K: 298.15
+protocol_id: null            # describe the reference protocol, e.g. "PBE-D3(BJ), 500 eV, PAW PBE 54"
+
+{molecules}provenance:
+  temperature_verified: false
+  water_standard_state_verified: false
+  DFT_protocol_compatibility_verified: false

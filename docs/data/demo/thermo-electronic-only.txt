@@ -1,0 +1,9 @@
+$ mechanet thermo --electronic-only
+CHE_screening_final_E0_plus_tabulated_adsorbate_ZPE_TS; potentials vs RHE, pH 0.0
+  intermediates with an energy: 9 of 9; cycles with every energy: 4 of 4
+  1.23 V (oer): lowest Gmax aem_m0038_AEM 0.540 eV; lowest eta_TD aem_m0038_AEM 0.370 V
+  1.43 V (oer): lowest Gmax aem_m0038_AEM 0.170 eV; lowest eta_TD aem_m0038_AEM 0.370 V
+  1.53 V (oer): lowest Gmax aem_m0038_AEM 0.070 eV; lowest eta_TD aem_m0038_AEM 0.370 V
+  1.63 V (oer): lowest Gmax aem_m0038_AEM -0.030 eV; lowest eta_TD aem_m0038_AEM 0.370 V
+  spin check (02_final moments): 0 of 4 cycles with moments need review; `mechanet show-cycle ID` lists the moments
+  tables in campaign/analysis

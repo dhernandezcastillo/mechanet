@@ -1,0 +1,2 @@
+$ mechanet select
+selected 7 state(s) for the later stages (thermo_selection.json); 0 node(s) wait for 02_final results, 0 have no accepted variant

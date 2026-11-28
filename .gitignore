@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+docs/_build/
+docs/reference/commands/
+docs/_generated/
+docs/science/families/*.md
+!docs/science/families/index.md

@@ -1,0 +1,3 @@
+$ mechanet select coverage --candidates
+selected 5 state(s) for the later stages (thermo_selection.json); 0 node(s) wait for 02_final results, 0 have no accepted variant
+  with the reference surface (ref): every formation energy is counted from it, so its free energy is needed too

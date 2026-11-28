@@ -1,0 +1,695 @@
+# MechaNet: every file and folder a project holds, by where it lives.
+# Paths are relative to the project folder (the folder with project.yaml).
+# <state> = one state folder (n_m0038OH_9b2a79__v1, ..., ref); <stage> = 01_loose, 02_final,
+# 03_refine (refine protocol only), 04_static or 05_freq. campaign/ is the default campaign;
+# every other campaign folder (coverage/, on_<NAME>/, ...) has the same layout.
+# Optional keys: note (an exception or limit), unsure (what docs and code did not settle).
+# Many records are written through a hidden temporary sibling (.<name>.tmp.<host>.<pid>.<id>)
+# that is renamed at once; one is left behind only by a process killed in mid-write.
+groups:
+
+  - folder: "./"
+    about: "The project folder, made by `mechanet init`: one per slab and study."
+    files:
+      - path: "project.yaml"
+        written_by: "mechanet init"
+        when: "Once, when the project is made; refused if it exists, rewritten by `init --force`."
+        holds: "Every decision of the study (slab, sites, scope, VASP, frequency and thermodynamics settings, cluster, plugins), with [auto] marking what init detected and you should check."
+        edit: yes
+        note: "Read by `generate` only: a campaign keeps its own copy (config.json), so an edit counts for the next campaign you generate."
+      - path: "plugins/<file>.py"
+        written_by: "mechanet init --plugin FILE"
+        when: "At init, one copy per --plugin."
+        holds: "A copy of your plugin file (reactions, families, adsorbates) that the project loads and lists under `plugins:`."
+        edit: yes
+        note: "`generate` copies it again into campaign/inputs/plugins/."
+
+  - folder: "inputs/"
+    about: "The DFT templates and the molecular references of the project, written once by `init` and then yours."
+    files:
+      - path: "inputs/INCAR_loose"
+        written_by: "mechanet init"
+        when: "At init, from the preset (pbe-d3 by default) or copied from --incar-loose; an existing file is kept."
+        holds: "The INCAR template of the 01_loose relaxation."
+        edit: yes
+        note: "Review before `generate`; per stage mechanet itself sets ISTART, ICHARG, LWAVE, LCHARG, LMAXMIX, MAGMOM (from vasp.magmom_*) and the LDAU arrays (from vasp.dft_u)."
+      - path: "inputs/INCAR_final"
+        written_by: "mechanet init"
+        when: "At init, from the preset or copied from --incar-final; an existing file is kept."
+        holds: "The INCAR template of 02_final and of every stage after it (03_refine, 04_static, 05_freq)."
+        edit: yes
+      - path: "inputs/KPOINTS"
+        written_by: "mechanet init"
+        when: "At init, a Gamma-centred mesh at 0.25 1/A spacing from the cell, or copied from --kpoints; an existing file is kept."
+        holds: "The k-point mesh of every stage."
+        edit: yes
+      - path: "inputs/references.yaml"
+        written_by: "mechanet init (template); filled by `mechanet references --collect DIR`"
+        when: "Template at init (kept if it exists); --collect writes E0, corrections, protocol_id and provenance each time it runs."
+        holds: "E0 and free-energy correction of each molecule the reaction needs (H2 and H2O for OER, Cl2 too for CER; for a plugin reaction its own, H2 alone for HER), the temperature, protocol_id and the provenance flags the analysis checks."
+        edit: yes
+        note: "Fill it in by hand or with --collect; the campaign reads this file where it is (config.json points to it), it is not copied."
+
+  - folder: "slab/"
+    about: "The slab the project is built on and what `init` read from it."
+    files:
+      - path: "slab/<slab file>"
+        written_by: "mechanet init"
+        when: "At init."
+        holds: "A copy of the slab file you gave, rewritten with its atoms grouped by element (as `<name>`, or `<stem>_grouped.vasp`) when they were not."
+        edit: no
+        note: "Atom IDs (a0001, ...) count the atoms of the file slab.file names; to use another slab, run `mechanet init` again in a new folder."
+      - path: "slab/inspection.json"
+        written_by: "mechanet init"
+        when: "At init."
+        holds: "The inspection report: vacuum axis, active side, fixed region, element roles, proposed sites, symmetry and site pairs."
+        edit: no
+      - path: "slab/site_map.html"
+        written_by: "mechanet init"
+        when: "At init."
+        holds: "A self-contained page with a top and a side view of the slab, the reactive sites ringed and atom IDs on hover."
+        edit: no
+      - path: "slab/site_map.svg"
+        written_by: "mechanet init"
+        when: "At init, next to site_map.html."
+        holds: "The top view of the site map as a stand-alone SVG."
+        edit: no
+      - path: "slab/<stem>_bare.vasp"
+        written_by: "mechanet init"
+        when: "Only when the slab file carries adsorbates (OOH on an oxygen, Cl on a metal) and you keep them as states of sites."
+        holds: "The slab without those adsorbates: the file project.yaml names and the reference of the campaign."
+        edit: no
+      - path: "slab/as_given.json"
+        written_by: "mechanet init"
+        when: "With slab/<stem>_bare.vasp."
+        holds: "What init read from the slab as given: the site and state of each carried adsorbate and where its atoms were."
+        edit: no
+        note: "Removing an entry from its `occupancy` is one way out that `generate` offers when the site of a carried adsorbate was taken out of `sites`."
+      - path: "slab/<mask file>"
+        written_by: "mechanet init --frequency-mask MASK"
+        when: "At init, only with --frequency-mask (as `<stem>_bare.vasp` or `<stem>_grouped.vasp` when the slab was changed)."
+        holds: "The POSCAR whose selective dynamics define the partial-Hessian region (slab.frequency_mask)."
+        edit: no
+
+  - folder: "campaign/"
+    about: "One campaign: the network, the starting structures and every calculation and analysis of them; `generate` writes it and refuses a folder that is not empty."
+    files:
+      - path: "campaign/network.json"
+        written_by: "mechanet generate"
+        when: "At generate; changed by `review --discover` and `--undiscover` and by `pathways --adopt`."
+        holds: "The intermediates (nodes), steps (edges) and catalytic cycles of the network, with their symmetry images."
+        edit: no
+      - path: "campaign/config.json"
+        written_by: "mechanet generate; `mechanet cluster use NAME` rewrites it"
+        when: "At generate; `cluster use` replaces its scheduler section and vasp.command."
+        holds: "Every setting of project.yaml completed with the defaults, the cluster profile and the paths of the copied inputs: what every later command and job reads."
+        edit: no
+        note: "Exceptions the docs name: raise vasp.first_loop_nelm for a --retry, raise a frequency threshold (max_force_eVA, ...) to release a BLOCKED.json, set topology.read_by_position or topology.follow_slab. A change that alters the stage plan of a prepared state (an INCAR tag, frequency.central, vasp.restart, vasp.carried_moment_factor, the first-loop rule on or off) is refused."
+      - path: "campaign/project.snapshot.yaml"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "A copy of project.yaml as it was when the campaign was built."
+        edit: no
+      - path: "campaign/build_report.json"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "The counts of the build (intermediates, steps, cycles, starts), symmetry, kinds of start, placements built and rejected, hashes of the inputs and limitations; for a campaign on a surface, what was copied and what started anew."
+        edit: no
+      - path: "campaign/sites.json"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "The reactive sites with their kind, native state, atom and neighbouring metals."
+        edit: no
+      - path: "campaign/sites.csv"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "The same sites as a table, one row per site."
+        edit: no
+      - path: "campaign/states.csv"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "One row per start: its intermediate, family, site, added atoms, frequency degrees of freedom and placement."
+        edit: no
+        note: "Not the same file as analysis/states.csv, which holds results."
+      - path: "campaign/surface_analysis.json"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "The slab as the campaign sees it: cell, roles, fixed and frequency regions, sites, shared protons and lattice translations."
+        edit: no
+      - path: "campaign/rejected_placements.json"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "Placements that failed the clash checks, which says why an intermediate has no start."
+        edit: no
+      - path: "campaign/label_duplicates_merged.json"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "Starts left out because they only relabel identical atoms of a start that was kept."
+        edit: no
+      - path: "campaign/search_motifs/<motif>/POSCAR, motif.json"
+        written_by: "mechanet generate"
+        when: "Only when scope.families has oo_oo."
+        holds: "A transition-state search guess (the O4 motif on a pair of sites) with its record; never submitted and never used as a minimum."
+        edit: no
+      - path: "campaign/method_card.json"
+        written_by: "mechanet plan"
+        when: "Every `mechanet plan`."
+        holds: "The method as the jobs run it: settings of the stage the energies come from, protocol, what the electrons start from, thermodynamic conventions and versions, and after the first submission the sections changed since."
+        edit: no
+      - path: "campaign/method_card.frozen.json"
+        written_by: "mechanet submit --execute"
+        when: "At the first real submission only; never written again."
+        holds: "The method card as it was at the first submission."
+        edit: no
+      - path: "campaign/validation.json"
+        written_by: "mechanet validate"
+        when: "Every `mechanet validate`."
+        holds: "The bookkeeping checks of state identities, compositions and reaction balances, with errors and warnings."
+        edit: no
+      - path: "campaign/submissions.json"
+        written_by: "mechanet submit --execute"
+        when: "Around every sbatch; also by refill jobs, `refill --tick` and `resolve-submission`."
+        holds: "The submission ledger: state, target stage, job ID and outcome of every sbatch."
+        edit: no
+        note: "An unknown outcome is settled with `mechanet resolve-submission`, not by hand."
+      - path: "campaign/refill.json"
+        written_by: "mechanet submit --max-active N --refill --execute"
+        when: "Set up by that submit; changed by `refill --on/--off/--max-active/--submit-from` and by every job that ends; removed by `refill --clear`."
+        holds: "The refill: its states and target stages, job cap, on or off, where it submits from, and each job's decision."
+        edit: no
+      - path: "campaign/.submission.lock"
+        written_by: "mechanet submit, refill, resolve-submission, and the jobs of a refill"
+        when: "Whenever the ledger or the refill is written."
+        holds: "The lock that keeps two submitters from writing at once (a .submission.lock.d/ folder with owner.json where the file system has no flock)."
+        edit: no
+      - path: "campaign/status.html"
+        written_by: "mechanet status"
+        when: "Every `mechanet status` without --no-html."
+        holds: "A self-contained page with the counts per group, what needs you, a grid of sites by mechanism and every cycle and state."
+        edit: no
+      - path: "campaign/thermo_selection.json"
+        written_by: "mechanet select"
+        when: "Every `mechanet select`; states that already ran later stages stay listed."
+        holds: "The variants that continue to 04_static and 05_freq, the criteria, the merged duplicates and the magnetic solutions per intermediate."
+        edit: no
+        note: "--selected of prepare, submit and cleanup reads it."
+      - path: "campaign/report.md"
+        written_by: "mechanet report"
+        when: "Every `mechanet report`; it reports what has been computed so far. `report --analysis DIR` writes DIR/report.md instead."
+        holds: "A Markdown summary of the network, the progress of the calculations, the thermodynamics, the best pathways and the Pourbaix phases, with every warning."
+        edit: no
+      - path: "campaign/network.before_discover.json"
+        written_by: "mechanet review --discover"
+        when: "At the first discovery only."
+        holds: "network.json as it was before the first discovered intermediate."
+        edit: no
+      - path: "campaign/network.before_pathways.json"
+        written_by: "mechanet pathways --adopt"
+        when: "At the first adoption only."
+        holds: "network.json as it was before the first adopted cycle."
+        edit: no
+      - path: "campaign/undiscovered/<state>/"
+        written_by: "mechanet review --undiscover NODE"
+        when: "Only when the start that a discovery wrote already has calculations."
+        holds: "That start with its calculations, moved aside instead of deleted."
+        edit: no
+      - path: "campaign/potcars/<sha256>/POTCAR, provenance.json"
+        written_by: "mechanet prepare --potcars; every run-state"
+        when: "When POTCARs are assembled, on the machine with the PAW library."
+        holds: "One concatenated POTCAR per species order and the PAW datasets in it (element, path, TITEL, SHA-256)."
+        edit: no
+
+  - folder: "campaign/inputs/"
+    about: "The inputs the campaign was built from, copied at `generate` so the campaign is complete on its own."
+    files:
+      - path: "campaign/inputs/seed.vasp"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "The slab as a POSCAR with the fixed region as selective dynamics: what every start is built on."
+        edit: no
+      - path: "campaign/inputs/INCAR_loose, INCAR_final, KPOINTS"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "Copies of the project's inputs/ templates, which the stage inputs are prepared from."
+        edit: no
+        note: "A change after `prepare` is refused; edit the project's inputs/ and generate a new campaign."
+      - path: "campaign/inputs/frequency_mask.vasp"
+        written_by: "mechanet generate"
+        when: "Only when project.yaml sets slab.frequency_mask."
+        holds: "The mask POSCAR as the campaign uses it."
+        edit: no
+      - path: "campaign/inputs/original/<file>"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "Unchanged copies of the slab file (and the mask) as the project names them."
+        edit: no
+      - path: "campaign/inputs/plugins/<file>.py"
+        written_by: "mechanet generate"
+        when: "Only when project.yaml lists plugins."
+        holds: "Copies of the plugin files, so the campaign keeps its reactions and families wherever it is copied."
+        edit: no
+
+  - folder: "campaign/states/<state>/"
+    about: "One state: one starting structure of one intermediate, with the calculations run from it; `generate` writes three files, the rest comes with preparing and running."
+    files:
+      - path: "campaign/states/<state>/POSCAR"
+        written_by: "mechanet generate (also `review --discover` for the start of a new intermediate)"
+        when: "At generate."
+        holds: "The starting structure with the selective dynamics of its relaxation; the atom IDs are in state.json."
+        edit: no
+      - path: "campaign/states/<state>/initial.extxyz"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "The same start in extended XYZ with each atom's ID, for other viewers."
+        edit: no
+      - path: "campaign/states/<state>/state.json"
+        written_by: "mechanet generate"
+        when: "At generate."
+        holds: "Atom IDs and symbols, the occupancy of the sites, the relaxation and frequency masks, the expected bonds, the placement, sources and notes."
+        edit: no
+      - path: "campaign/states/<state>/plan.json"
+        written_by: "mechanet prepare (also run by submit, a preview included, and by run-state)"
+        when: "The first time the state is prepared; a plan that would differ later is refused (use a new campaign)."
+        holds: "The stage plans: the settings, geometry source and restart source of every stage, with the hashes they were made from."
+        edit: no
+      - path: "campaign/states/<state>/potcar_provenance.json"
+        written_by: "mechanet prepare --potcars; run-state"
+        when: "When the state's POTCAR is assembled."
+        holds: "The PAW datasets of this state's POTCAR: element, path, TITEL and SHA-256."
+        edit: no
+      - path: "campaign/states/<state>/run_job.sh"
+        written_by: "mechanet submit (prepare once, when the cluster profile sets a walltime)"
+        when: "Rewritten at every submission of the state, a preview included."
+        holds: "The SLURM job script: the #SBATCH lines, the profile's setup lines and `exec python -m mechanet run-state`."
+        edit: no
+        note: "To change it, edit the cluster profile and run `mechanet cluster use NAME`."
+      - path: "campaign/states/<state>/run.json"
+        written_by: "mechanet run-state (the job)"
+        when: "When the run starts, after each stage and at its end."
+        holds: "This run: status (complete, incomplete_time_limit or failed), stages reached, signals received, VASP launches and, for a failure, its kind."
+        edit: no
+      - path: "campaign/states/<state>/.run.lock"
+        written_by: "mechanet run-state; cleanup"
+        when: "Whenever the state is run or cleaned up."
+        holds: "The lock of the state (a .run.lock.d/ folder with owner.json where the file system has no flock)."
+        edit: no
+      - path: "campaign/states/<state>/slurm-<jobid>.out, slurm-<jobid>.err"
+        written_by: "SLURM, from the --output and --error lines of run_job.sh"
+        when: "One pair per job of the state."
+        holds: "The job's standard output and error; with a refill, the job's line `mechanet refill: ...` is in the .err file."
+        edit: no
+      - path: "campaign/states/<state>/review.json"
+        written_by: "mechanet review --accept STATE or --assign STATE NODE"
+        when: "When you decide about a finished structure; removed by `review --clear STATE`."
+        holds: "Your decision about the relaxed structure with your comment, the command that wrote it and when."
+        edit: no
+        note: "Write and remove it with `mechanet review`, then run `mechanet thermo` again."
+      - path: "campaign/states/<state>/imported.json"
+        written_by: "mechanet generate --on SURFACE"
+        when: "Only for a finished calculation copied from the coverage campaign or the --from campaign."
+        holds: "Where the copied calculation comes from: its campaign and state ID."
+        edit: no
+      - path: "campaign/states/<state>/<stage>/"
+        written_by: "mechanet prepare"
+        when: "When the state is prepared: one folder per stage of the protocol."
+        holds: "The inputs, records and outputs of one stage (next group)."
+        edit: no
+
+  - folder: "campaign/states/<state>/<stage>/"
+    about: "One stage (01_loose, 02_final, 03_refine, 04_static or 05_freq): prepared inputs, the runner's records, VASP's outputs and the archive of earlier attempts."
+    files:
+      - path: "<stage>/INCAR"
+        written_by: "mechanet prepare"
+        when: "At prepare; before each attempt of 01_loose and 02_final the runner sets ISTART, ICHARG and MAGMOM (vasp.restart: carry, or vasp.first_loop_nelm)."
+        holds: "The INCAR of the stage: the template with mechanet's stage tags, MAGMOM, the LDAU arrays and the overrides."
+        edit: no
+        note: "Any other change is refused (`INCAR was modified after preparation`)."
+      - path: "<stage>/KPOINTS"
+        written_by: "mechanet prepare"
+        when: "At prepare."
+        holds: "A copy of the campaign's KPOINTS."
+        edit: no
+      - path: "<stage>/stage.json"
+        written_by: "mechanet prepare"
+        when: "At prepare."
+        holds: "The settings of the stage and where its geometry and restart file come from."
+        edit: no
+      - path: "<stage>/POTCAR"
+        written_by: "mechanet prepare --potcars; run-state"
+        when: "When the POTCAR is assembled."
+        holds: "A link to campaign/potcars/<sha256>/POTCAR (a copy where links are not allowed)."
+        edit: no
+      - path: "<stage>/POSCAR"
+        written_by: "mechanet prepare (01_loose); run-state (every attempt)"
+        when: "01_loose at prepare; every stage when an attempt starts."
+        holds: "The geometry the stage starts from: the state's POSCAR, the CONTCAR of the stage before, the last CONTCAR for a continuation, and for 05_freq the 04_static geometry with the frequency mask."
+        edit: no
+      - path: "<stage>/PENDING.json"
+        written_by: "mechanet prepare"
+        when: "For every stage after 01_loose; removed when the stage starts."
+        holds: "A placeholder that says where the stage's geometry and restart file will come from."
+        edit: no
+      - path: "<stage>/input_hashes.json"
+        written_by: "mechanet run-state"
+        when: "When each attempt starts."
+        holds: "Hashes of INCAR, POSCAR, KPOINTS and POTCAR, the copied restart files, the geometry source and the continuation; with carry `carried_state`, with vasp.first_loop_nelm `first_loop`."
+        edit: no
+      - path: "<stage>/attempt.json"
+        written_by: "mechanet run-state"
+        when: "When each attempt starts and ends."
+        holds: "The attempt: status, command, host, SLURM job, return code, wall time, parsed result, warnings, output hashes, and restart_check or first_loop_check where they apply."
+        edit: no
+      - path: "<stage>/stdout.log, stderr.log"
+        written_by: "mechanet run-state"
+        when: "At every VASP launch (also in first_loop/ and in each displacement unit)."
+        holds: "VASP's standard output and standard error."
+        edit: no
+      - path: "<stage>/OUTCAR, OSZICAR, CONTCAR, vasprun.xml, CHGCAR, WAVECAR, ..."
+        written_by: "VASP, started by run-state"
+        when: "During each attempt."
+        holds: "The outputs of the VASP run; the runner accepts a run from OUTCAR, vasprun.xml and CONTCAR and records their hashes."
+        edit: no
+        unsure: "Which other output files appear depends on the INCAR (VASP's choice, not mechanet's)."
+      - path: "<stage>/CHGCAR, WAVECAR (copies)"
+        written_by: "mechanet run-state"
+        when: "Before an attempt: 03_refine and 04_static get a copy of the CHGCAR of the stage before, 05_freq with vasp_ibrion5 (and every displacement unit) a copy of 04_static/WAVECAR; with vasp.restart: carry 02_final gets a copy of 01_loose/CHGCAR when the two stages share their grids, and a stopped relaxation keeps its CHGCAR for its continuation; with vasp.first_loop_nelm the loop's CHGCAR is moved in."
+        holds: "The restart file the stage continues the electrons from."
+        edit: no
+        note: "`mechanet cleanup --execute` deletes the WAVECAR and CHGCAR files no pending stage needs."
+      - path: "<stage>/STOPCAR"
+        written_by: "mechanet run-state"
+        when: "When the job gets its stop signal before the time limit (SIGUSR1) or SIGTERM during a relaxation."
+        holds: "LSTOP = .TRUE., so that VASP finishes its ionic step and stops cleanly."
+        edit: no
+      - path: "<stage>/continuation.json"
+        written_by: "mechanet run-state"
+        when: "Only between archiving an attempt and recording the next one."
+        holds: "The kind of the archived attempt, its folder and the geometry the next attempt starts from."
+        edit: no
+      - path: "<stage>/previous_attempts/NNN/ (with archive.json)"
+        written_by: "mechanet run-state"
+        when: "For every attempt that was interrupted, failed or could not start, before the next one."
+        holds: "The files of the archived attempt and archive.json with its kind, reason and the restart files removed."
+        edit: no
+      - path: "<stage>/first_loop/"
+        written_by: "mechanet run-state"
+        when: "With vasp.first_loop_nelm, in 01_loose and 02_final, for an attempt that starts without a charge density; archived with its attempt."
+        holds: "The VASP run of the first electronic loop alone: INCAR, POSCAR, KPOINTS, its own input_hashes.json, logs and outputs (its CHGCAR is moved into the stage folder)."
+        edit: no
+      - path: "<stage>/attempt.unreadable.json"
+        written_by: "mechanet run-state"
+        when: "Rarely: when an attempt.json could not be read."
+        holds: "The unreadable record, kept as evidence."
+        edit: no
+      - path: "05_freq/BLOCKED.json"
+        written_by: "mechanet run-state"
+        when: "When the check of 04_static fails before 05_freq; removed when 05_freq starts."
+        holds: "The measured force, energy shift and moments and the reason 05_freq is held back."
+        edit: no
+        note: "The thresholds are read again at every run, so raising one in config.json releases the block."
+
+  - folder: "campaign/states/<state>/05_freq/"
+    about: "The frequencies of the default method (frequency.method: displacements); with vasp_ibrion5, 05_freq is one ordinary VASP run without units/ or frequencies.json."
+    files:
+      - path: "05_freq/input_hashes.json"
+        written_by: "mechanet run-state"
+        when: "When the displacement set starts."
+        holds: "The central geometry, the 04_static WAVECAR the units continue and the result of the static force check."
+        edit: no
+      - path: "05_freq/units.json"
+        written_by: "mechanet run-state"
+        when: "When the displacement set starts."
+        holds: "Every displacement unit (+h and -h for each active coordinate) and the step h."
+        edit: no
+      - path: "05_freq/units/<unit>/ (u001_atom061_x_plus, ...)"
+        written_by: "mechanet run-state"
+        when: "One folder per unit, as the units run one after the other in the state's job."
+        holds: "One displaced single point: INCAR, KPOINTS, POTCAR link, displaced POSCAR, a copied WAVECAR, input_hashes.json, attempt.json, logs and VASP outputs, with previous_attempts/ when it was rerun."
+        edit: no
+        note: "Once a unit is accepted its WAVECAR copy and bulky outputs (PROCAR, DOSCAR, vasprun.xml, EIGENVAL, CHG, PCDAT, XDATCAR, REPORT) are deleted by default."
+      - path: "05_freq/attempt.json"
+        written_by: "mechanet run-state"
+        when: "While the units run and when the set ends."
+        holds: "The record of the whole displacement set: status, units complete, failures and, when complete, the frequencies."
+        edit: no
+      - path: "05_freq/frequencies.json"
+        written_by: "mechanet run-state"
+        when: "Once every unit is accepted."
+        holds: "The frequencies (cm-1) of the finite-difference partial Hessian, with the units used, masses and warnings."
+        edit: no
+
+  - folder: "campaign/analysis/"
+    about: "Tables and figures of the analysis, rewritten by every collect and thermo; no DFT is run."
+    files:
+      - path: "campaign/analysis/states.json"
+        written_by: "mechanet collect (also `review` without options, `review --discover`/`--undiscover`, `thermo` and `pourbaix`, which collect first)"
+        when: "Every collect."
+        holds: "Every state with its energies, checks, verdict, the intermediate it counts for, warnings and reading notes."
+        edit: no
+      - path: "campaign/analysis/states.csv"
+        written_by: "mechanet collect (and the commands that collect first)"
+        when: "Every collect."
+        holds: "One row per calculation: energies, residual forces, validity at each level and the reasons it is not valid."
+        edit: no
+      - path: "campaign/analysis/magnetic_moments.csv"
+        written_by: "mechanet collect (and the commands that collect first)"
+        when: "Every collect."
+        holds: "The local moment of every atom at every stage."
+        edit: no
+      - path: "campaign/analysis/frequencies.csv"
+        written_by: "mechanet collect (and the commands that collect first)"
+        when: "Every collect."
+        holds: "Every vibrational mode of every state, imaginary ones flagged."
+        edit: no
+      - path: "campaign/analysis/qc.json"
+        written_by: "mechanet collect (and the commands that collect first)"
+        when: "Every collect."
+        holds: "Counts of valid, failed and reassigned states, with the settings, protocol notes and limitations."
+        edit: no
+      - path: "campaign/analysis/nodes.csv"
+        written_by: "mechanet thermo"
+        when: "Every thermo."
+        holds: "One row per intermediate: the state whose energy is used, the variants accepted, magnetic solutions and tautomers."
+        edit: no
+      - path: "campaign/analysis/edges.csv"
+        written_by: "mechanet thermo"
+        when: "Every thermo."
+        holds: "One row per step and potential: the reaction, electrons transferred and the free-energy change."
+        edit: no
+      - path: "campaign/analysis/cycles.csv"
+        written_by: "mechanet thermo"
+        when: "Every thermo."
+        holds: "One row per cycle and potential: limiting potential, eta_TD, Gmax(U), largest step, resting state and its penalty, spin and tautomer checks, missing steps."
+        edit: no
+      - path: "campaign/analysis/cycle_moments.csv"
+        written_by: "mechanet thermo"
+        when: "Every thermo."
+        holds: "The local moments of the active-site atoms along each cycle."
+        edit: no
+      - path: "campaign/analysis/resting_states.csv"
+        written_by: "mechanet thermo"
+        when: "Every thermo."
+        holds: "The intermediates ranked by stability at each potential."
+        edit: no
+      - path: "campaign/analysis/thermodynamics.json"
+        written_by: "mechanet thermo"
+        when: "Every thermo."
+        holds: "The whole analysis in one file: energies, cycles, best cycles, resting states, magnetism and tautomer checks, references, settings and warnings."
+        edit: no
+      - path: "campaign/analysis/network_validation.json"
+        written_by: "mechanet thermo (also pourbaix, when the check fails)"
+        when: "Every thermo."
+        holds: "The balance and connectivity checks of the network."
+        edit: no
+      - path: "campaign/analysis/profile_<cycle>_<U>V.png, .svg"
+        written_by: "mechanet plot-profile CYCLE --potential U"
+        when: "Every plot-profile (another place with --out; in DIR with --analysis DIR)."
+        holds: "The free-energy profile of one cycle at one potential, with the panel of local moments when they exist."
+        edit: no
+
+  - folder: "campaign/prescreen/"
+    about: "The optional ML pre-screen of the starts; the campaign itself is not changed."
+    files:
+      - path: "campaign/prescreen/<state>/CONTCAR"
+        written_by: "mechanet prescreen --calculator NAME"
+        when: "For each start relaxed; a start whose inputs and calculator are unchanged is not relaxed again (--redo forces it)."
+        holds: "The relaxed structure, atoms in the order of the state's POSCAR."
+        edit: no
+      - path: "campaign/prescreen/<state>/result.json"
+        written_by: "mechanet prescreen"
+        when: "With the CONTCAR."
+        holds: "Energy, largest remaining force, steps, outcome, the changes found, the calculator, its model file with SHA-256 and the versions."
+        edit: no
+      - path: "campaign/prescreen/prescreen.json"
+        written_by: "mechanet prescreen"
+        when: "Every prescreen."
+        holds: "The run: calculator, settings and where each came from, every start and intermediate, the suggestion, possible new intermediates and warnings."
+        edit: no
+      - path: "campaign/prescreen/prescreen.csv"
+        written_by: "mechanet prescreen"
+        when: "Every prescreen."
+        holds: "One row per start with its outcome, energy and whether it is suggested."
+        edit: no
+      - path: "campaign/prescreen/suggested_states.txt"
+        written_by: "mechanet prescreen"
+        when: "Every prescreen."
+        holds: "One state ID per line, for `mechanet submit --states @campaign/prescreen/suggested_states.txt`."
+        edit: no
+
+  - folder: "campaign/pathways/"
+    about: "Every cycle the network's steps form, written down by a family or not, and their ranking."
+    files:
+      - path: "campaign/pathways/pathways.json"
+        written_by: "mechanet pathways"
+        when: "Every pathways; `review --undiscover` drops the entries of a removed intermediate."
+        holds: "The summary, every cycle found and the steps proposed that no family wrote."
+        edit: no
+      - path: "campaign/pathways/pathways.csv"
+        written_by: "mechanet pathways"
+        when: "Every pathways."
+        holds: "One row per cycle: reaction, curated or discovered, length, families and intermediates."
+        edit: no
+      - path: "campaign/pathways/ranking.json"
+        written_by: "mechanet pathways --rank"
+        when: "Every pathways --rank."
+        holds: "The cycles ranked per reaction by limiting potential and by Gmax at each potential, with the analysis level and warnings."
+        edit: no
+      - path: "campaign/pathways/analysis/"
+        written_by: "mechanet pathways --rank"
+        when: "Every pathways --rank."
+        holds: "The collect and thermo tables of the ranking (the same files as campaign/analysis/), kept apart so that the results of `thermo` stay as they are."
+        edit: no
+
+  - folder: "campaign/pourbaix/"
+    about: "The surface Pourbaix diagram of the computed terminations and, with --window, the candidate surfaces."
+    files:
+      - path: "campaign/pourbaix/pourbaix.json"
+        written_by: "mechanet pourbaix"
+        when: "Every pourbaix (it also refreshes the collect tables in campaign/analysis/)."
+        holds: "The formation-energy lines, phases, transitions, left-out terminations, the analysis level and the files written."
+        edit: no
+      - path: "campaign/pourbaix/pourbaix.csv"
+        written_by: "mechanet pourbaix"
+        when: "Every pourbaix."
+        holds: "One row per termination: the coefficients of its formation free energy in U and pH, whether it is stable and its share of the window."
+        edit: no
+      - path: "campaign/pourbaix/pourbaix_1d.csv"
+        written_by: "mechanet pourbaix"
+        when: "Every pourbaix."
+        holds: "The exact transitions along the potential at the pH values of --at-pH (0, 7 and 14 by default)."
+        edit: no
+      - path: "campaign/pourbaix/pourbaix.png, pourbaix.svg"
+        written_by: "mechanet pourbaix --plot"
+        when: "With --plot."
+        holds: "The diagram: the most stable computed termination over pH and potential."
+        edit: no
+      - path: "campaign/pourbaix/candidates.csv"
+        written_by: "mechanet pourbaix --window LO:HI"
+        when: "With --window."
+        holds: "The candidate surfaces in the window: stable there or within --margin of the stable one, with their range and lead."
+        edit: no
+        note: "`mechanet select --candidates` reads it."
+      - path: "campaign/pourbaix/compositions.csv"
+        written_by: "mechanet pourbaix --window LO:HI"
+        when: "With --window."
+        holds: "The surfaces grouped by composition: how many, the lowest, the spread and how far the lowest is from stable."
+        edit: no
+      - path: "campaign/pourbaix/pourbaix_lines, _hull, _levels .png and .svg"
+        written_by: "mechanet pourbaix --figures"
+        when: "With --figures."
+        holds: "The stable surface along the potential, the convex hull over electrons released, and the stable surface at each level of energy."
+        edit: no
+      - path: "campaign/pourbaix/pourbaix_margins .png and .svg"
+        written_by: "mechanet pourbaix --figures --window LO:HI"
+        when: "With --figures and --window."
+        holds: "Per composition, how far its lowest surface is from being stable at each potential of compositions.csv."
+        edit: no
+      - path: "campaign/pourbaix/pourbaix_isomers .png and .svg"
+        written_by: "mechanet pourbaix --figures"
+        when: "With --figures, when a composition has more than one surface."
+        holds: "The surfaces of each composition above its lowest one."
+        edit: no
+
+  - folder: "coverage/, on_<NAME>/, coverage_on_<NAME>/"
+    about: "Further campaigns of the same project, each laid out like campaign/ and run, followed and analysed the same way."
+    files:
+      - path: "coverage/"
+        written_by: "mechanet generate --coverage"
+        when: "Once (a campaign is never overwritten)."
+        holds: "The coverage campaign: the surfaces of scope.coverage, with no steps and no cycles, for the surface Pourbaix diagram."
+        edit: no
+      - path: "on_<NAME>/"
+        written_by: "mechanet generate --on NAME (repeat --on for one campaign per surface)"
+        when: "Once per surface."
+        holds: "The mechanism campaign on one surface (a candidate ID, a `surfaces:` entry, `slab` or `as-given`), with finished calculations copied from the coverage or --from campaign (states/<state>/imported.json)."
+        edit: no
+      - path: "coverage_on_<NAME>/"
+        written_by: "mechanet generate --coverage --on NAME"
+        when: "Once per surface."
+        holds: "A second coverage pass counted from that surface, with the surfaces the first pass relaxed copied."
+        edit: no
+      - path: "<DIR>/"
+        written_by: "mechanet generate --out DIR"
+        when: "Once."
+        holds: "A campaign in a folder of your choice."
+        edit: no
+
+  - folder: "<DIR>/ of `mechanet references --molecules DIR` (refs/ in the docs)"
+    about: "Ready-to-run VASP inputs for the molecular references, computed with the slab's protocol."
+    files:
+      - path: "refs/<molecule>/relax/INCAR, KPOINTS, POSCAR"
+        written_by: "mechanet references --molecules DIR"
+        when: "Once per call; molecules H2 and H2O, and Cl2 for CER."
+        holds: "The relaxation of the molecule in a box at the Gamma point, its INCAR derived from the campaign's INCAR_final with the slab's protocol overrides."
+        edit: no
+      - path: "refs/<molecule>/freq/INCAR, KPOINTS"
+        written_by: "mechanet references --molecules DIR"
+        when: "With the relax/ inputs."
+        holds: "The frequency run of the molecule."
+        edit: no
+      - path: "refs/<molecule>/relax/POTCAR, freq/POTCAR"
+        written_by: "mechanet references --molecules DIR --potcars"
+        when: "Only with --potcars, where the PAW library is readable."
+        holds: "The POTCAR of the molecule from the slab's PAW datasets."
+        edit: no
+      - path: "refs/<molecule>/freq/POSCAR"
+        written_by: "you: `cp relax/CONTCAR freq/POSCAR`"
+        when: "After the relaxation has run."
+        holds: "The relaxed molecule the frequency run starts from."
+        edit: yes
+      - path: "refs/<molecule>/README.txt"
+        written_by: "mechanet references --molecules DIR"
+        when: "With the inputs."
+        holds: "The three steps to run, and the --collect command that follows."
+        edit: no
+      - path: "references.yaml (the current folder, or --out FILE)"
+        written_by: "mechanet references (no option)"
+        when: "On request; refuses an existing file without --force."
+        holds: "An empty references template for --reaction (oer by default), with an entry for each molecule that reaction needs."
+        edit: yes
+
+  - folder: "Outside the project"
+    about: "Files mechanet keeps per user, and files written where you name them."
+    files:
+      - path: "~/.config/mechanet/clusters/<NAME>.yaml"
+        written_by: "mechanet cluster import JOB_SCRIPT --name NAME (or `init --job-script`)"
+        when: "At import; refused if it exists unless --force."
+        holds: "A cluster profile: #SBATCH resources, setup lines, the VASP command and mechanet's own keys (potcar_dir, max_active_jobs, stop_signal_lead_s, ...)."
+        edit: yes
+        note: "The folder is $MECHANET_CONFIG_DIR/clusters, else $XDG_CONFIG_HOME/mechanet/clusters; after an edit, `mechanet cluster use NAME` applies it to an existing campaign."
+      - path: "~/.local/share/mechanet/models/ (mace-mh-1.model, checkpoint_sevennet_omni.pth, UMA/checkpoints/uma-s-1p2p1.pt, UMA/LICENSE, UMA/USE_POLICY.md)"
+        written_by: "mechanet models NAME --download"
+        when: "Only with --download; a complete file already there is kept."
+        holds: "The model files of the ML calculators of `prescreen`, which jobs read without internet."
+        edit: no
+        note: "The folder is $MECHANET_MODELS, else $XDG_DATA_HOME/mechanet/models; you may also copy the files in by hand."
+      - path: "<NAME>.vasp"
+        written_by: "mechanet examples NAME"
+        when: "On request, in the current folder (or --out DIR); refuses an existing file without --force."
+        holds: "An example slab (RuO2_110, IrO2_110 or Pt_111) to start a project from."
+        edit: no
+      - path: "FILE given to `inspect --out` and `inspect --site-map`"
+        written_by: "mechanet inspect SLAB --out FILE / --site-map FILE"
+        when: "Only with those options."
+        holds: "The inspection report as JSON, or a site map as HTML with its top view as .svg next to it."
+        edit: no

@@ -1,0 +1,37 @@
+$ mechanet init RuO2_110.vasp ruo2 --scope aem --cluster hpc --yes
+RuO2_110.vasp: O32 Ru16 (48 atoms)
+  vacuum along c (gap 16.6 A, high); normal [0.0, 0.0, 1.0]
+  active side: +c [high: the fixed atoms sit on the other side]; thickness 12.016 A, 12 layers
+  fixed region: 22 fixed / 26 movable atoms (from file)
+  roles: ligand O; metal Ru
+  bulk-like CN: Ru=6 (interior atoms)
+  proposed reactive sites (4): 2x bridge O, 2x open_metal empty
+       a0016  bridge     native O
+       a0019  bridge     native O
+       m0038  open_metal native empty on a0038
+       m0046  open_metal native empty on a0046
+  exposed ligands not proposed: 4 lattice-like (three or more metals)
+  symmetry: 1 lattice translation(s) within 0.005 A -> 2 site class(es) by translation; spglib 8 surface operation(s)
+  site pairs within 3.3 A: 4
+  frequency region proposal: 2 atoms (reactive ligand atoms and their H; every added atom is active too)
+  formal count: average metal oxidation state 4.0; bare O: 2 on the active face, 28 inside, 2 on the opposite face
+  [note] this scope leaves out 11 of the 12 mechanism families of oer:
+           surface_bridge: Vacancy refill / oxidation cycle on bridging O sites
+           pair_coupling: O/O coupling between two sites of the same class within the pair cutoff
+           terminal_bridge_coupling: Coupling of a terminal-class O with a neighbouring bridge O
+           bifunctional: Bifunctional cycles with a neighbouring proton acceptor, including Exner's BF-I and BF-II
+           hydrated: Bound-water refill and local H-transfer variants
+           walden: Mononuclear-Walden and bifunctional-Walden cycles: O2 leaves as water attaches, no bare site
+           oo_oo: OO/OO recombination (O4) hypothesis on terminal pairs; writes separate TS-search seeds
+           lattice_vacancy: Lattice-oxygen route through M-OO next to an oxygen vacancy: a neighbouring lattice O joins the adsorbate; O2 leaves as water goes to the metal or into the vacancy
+           lattice_ring: Lattice-oxygen route through an O-O bond between the adsorbed O and a neighbouring lattice O; the O-O unit then sits on the lattice position
+           lattice_pair: Two neighbouring lattice O bond as the second loses its proton; O2 leaves while water refills one of the two positions (dual-metal-site route)
+           lattice_hop: One lattice O moves onto its neighbour and both leave as O2; two vacancies remain and are refilled
+         their intermediates and cycles are not built. scope.families in project.yaml adds a family; the scope `all` builds every one
+wrote ruo2/project.yaml (4 sites; families: aem; protocol: preset pbe-d3 (review inputs/INCAR_*); cluster: hpc)
+site map: ruo2/slab/site_map.html
+next:
+  review ruo2/project.yaml and inputs/INCAR_* (open slab/site_map.html to check the sites)
+  mechanet generate ruo2
+  mechanet plan ruo2/campaign
+  mechanet submit ruo2/campaign --pilot            # preview; add --execute to submit

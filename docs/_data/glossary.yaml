@@ -1,0 +1,768 @@
+# The words the pages use with an exact meaning, alphabetically. Drafted from the pages and the code,
+# checked against them, and kept by hand: when a page changes a meaning, change the entry too.
+# see: pages relative to docs/, as page.md#heading-anchor.
+
+- term: accepted
+  aliases: []
+  definition: 'A structure is finished when the runner accepted its `02_final` run: VASP ended normally,
+    the electrons converged, the forces met the criterion and the inputs are unchanged. Its energy enters
+    the analysis only once `collect` also accepts it for its intermediate: its files are still the accepted
+    ones and its relaxed bonds still describe that intermediate, also when only a shared proton moved
+    or when atoms changed places and every site still holds what it should. A structure that relaxed into
+    another intermediate counts for that one instead, and `mechanet review` lists the finished structures
+    that give no energy.'
+  see:
+  - user-guide/checking-results.md#the-outcomes
+  - science/stages.md#when-a-run-is-accepted
+- term: attempt
+  aliases: []
+  definition: 'One run of one stage, or of one displacement unit, of a state, recorded in its `attempt.json`
+    with a status: running, complete, interrupted, failed or launcher_error. An unsuccessful attempt is
+    archived in `previous_attempts/`, never erased: an interrupted one is continued by the next run, a
+    failed one waits for `--retry`, and one whose VASP never started (launcher_error) is launched again
+    once the environment is fixed, without using up either budget.'
+  see:
+  - user-guide/when-runs-stop.md#continue-or-retry
+  - reference/stages.md#records-in-a-stage-folder
+- term: bifunctional mechanism
+  aliases:
+  - bifunctional
+  definition: An OER mechanism in which the proton set free when water attacks the site, or when its OOH
+    is deprotonated, goes to a neighbouring acceptor on the surface, such as a bridging O, instead of
+    to the solution. The `bifunctional` family, one of the core OER families, writes these cycles for
+    every terminal-class site and each neighbour within the pair distance, among them Exner's BF-I and
+    BF-II [Halck 2014; Song 2019; Bai 2021; Exner 2023].
+  see:
+  - science/families/index.md
+  - user-guide/following.md#the-grid-of-mechanisms
+- term: calculator
+  aliases: []
+  definition: 'The engine that `mechanet prescreen` relaxes structures with, usually a machine-learned
+    interatomic potential: `mace-mh1`, `uma`, `sevennet` and `mace-mp` are built in, `emt` is a toy for
+    testing, and `module:callable` or a plugin adds others. A calculator may recommend how it should relax
+    (optimizer, force criterion, number of steps), and the presets record their model file and package
+    versions with every result; its energies only compare the starts of one intermediate and never enter
+    reaction energies.'
+  see:
+  - user-guide/prescreening.md#calculators
+  - extend/commands-calculators.md#calculators
+- term: campaign
+  aliases: []
+  definition: 'The folder `mechanet generate` builds from a project: the network (`network.json`, with
+    the intermediates, steps and cycles), one state folder per starting structure (`states/`) and a copy
+    of the settings and plugin files (`config.json`, `inputs/plugins/`), so it is complete on its own
+    and can be copied to an HPC system. Every later command, from `plan` and `submit` to `thermo`, works on
+    one campaign, and a campaign is never overwritten: after editing project.yaml, generate into a new
+    folder. A project can hold several, such as `campaign/`, `coverage/` and one `on_NAME/` per picked
+    surface.'
+  see:
+  - tutorials/first-network.md#5-build-the-network
+  - tutorials/own-slab.md#4-correct-what-was-detected
+  - user-guide/surface-first.md#3-pick-the-surfaces-and-build-the-mechanism-on-each
+- term: candidate surface
+  aliases: []
+  definition: A computed surface that is the most stable one somewhere in a potential window at one pH,
+    or comes within a margin of it somewhere in the window (0.2 eV per cell by default, about what DFT
+    cannot rank), as listed by `mechanet pourbaix --window` in `candidates.csv`. The table gives each
+    candidate's stable range and lead, or how close it comes; `mechanet select --candidates` sends the
+    candidates and the reference surface on to the frequencies, and `mechanet generate --on ID` builds
+    the mechanism campaign on one of them.
+  see:
+  - user-guide/surface-first.md#2-read-the-diagram-and-list-the-candidates
+  - user-guide/surface-first.md#3-pick-the-surfaces-and-build-the-mechanism-on-each
+  - science/pourbaix.md
+- term: carried adsorbate
+  aliases:
+  - slab that carries adsorbates
+  definition: 'An adsorbate already on the slab file you start from, such as OOH or Cl on a metal of a
+    termination relaxed in an earlier study. `mechanet init` reads such a group as the state of a site:
+    the atom that binds it stays as a site (an O as a terminal or bridging site; for a group bound to
+    a metal through another element, the metal becomes an open metal site), the rest of the group leaves
+    the slab the campaign is referenced to, and the slab as given becomes a surface named `as-given` on
+    which `generate` builds the campaign. A group that cannot be read this way (not a registered adsorbate,
+    bound through two atoms, or on two metals through another element than O) stays in the slab, unchanged
+    and unreactive.'
+  see:
+  - user-guide/recipes/carried-adsorbates.md
+- term: catalytic cycle
+  aliases:
+  - cycle
+  definition: A closed sequence of steps that returns to its first intermediate and adds up to exactly
+    one turnover of the reaction (for OER, 2 H₂O → O₂ + 4 (H⁺ + e⁻)); a family's cycle that does not is
+    refused when the campaign is generated. Cycles are shown with the step that releases the product last,
+    and their IDs read family, site and route (`aem_m0038_AEM`). The cycles the families write are called
+    curated; `mechanet pathways` finds the other balanced cycles of the network.
+  see:
+  - science/thermodynamics.md
+  - tutorials/first-network.md#7-explore-the-cycles
+  - user-guide/following.md#reading-the-labels
+- term: cluster profile
+  aliases:
+  - profile
+  definition: 'A small file (`~/.config/mechanet/clusters/NAME.yaml`) that says how jobs are submitted
+    on one HPC system: the `#SBATCH` resources, the setup lines (`module`, `source`, `export`), the VASP
+    launch command, and optional keys such as the PAW library (`potcar_dir`) and the job cap (`max_active_jobs`).
+    `mechanet cluster import` makes one from a job script that already runs VASP there, and `mechanet
+    cluster show` prints the job script it produces. `cluster: NAME` in project.yaml, or `mechanet cluster
+    use NAME` for an existing campaign, applies it, and the job script is rebuilt from the campaign''s
+    copy at every submission.'
+  see:
+  - tutorials/cluster.md#2-describe-the-hpc-system-once
+  - user-guide/cluster.md#what-submit-does
+  - user-guide/when-runs-stop.md#time-limits
+- term: collect
+  aliases:
+  - mechanet collect
+  definition: '`mechanet collect` reads every finished run of a campaign and runs no calculation: it checks
+    files, convergence, forces, frequencies and magnetic moments, compares each relaxed structure with
+    its start, assigns it to the intermediate it became, applies your review decisions, and writes the
+    tables in `analysis/`. `review` and `thermo` collect first as well, so what they report always rests
+    on the latest collect.'
+  see:
+  - user-guide/checking-results.md#checking-results-mechanet-review
+  - tutorials/cluster.md#8-collect-select-frequencies
+- term: computational hydrogen electrode
+  aliases:
+  - CHE
+  definition: 'The thermodynamic scheme behind every free energy in MechaNet: a proton with an electron
+    at potential U has the free energy of half an H₂ molecule from your references, lowered by eU on the
+    SHE scale and by kT ln10 per pH unit, so each step''s free energy follows from whole-slab DFT energies
+    and molecular references and shifts linearly with potential and pH. It gives thermodynamics only:
+    no activation barriers, rates or constant-potential energetics.'
+  see:
+  - science/thermodynamics.md
+  - index.md#what-it-does-not-do
+- term: continuation
+  aliases: []
+  definition: 'The automatic resumption of an interrupted attempt, one cut short by the time limit, a
+    stop signal or `scancel` rather than failed. The next `mechanet submit --execute`, or the refill,
+    continues it without `--retry`, up to `vasp.max_continuations` (8) times per stage or displacement
+    unit: a relaxation goes on from its last geometry with the stage''s full number of ionic steps, and
+    a single point runs again.'
+  see:
+  - user-guide/when-runs-stop.md#continue-or-retry
+  - user-guide/when-runs-stop.md#time-limits
+- term: coverage campaign
+  aliases: []
+  definition: 'A campaign of surfaces only, without steps or cycles, that `mechanet generate --coverage`
+    builds in `<project>/coverage` for the surface Pourbaix diagram that comes before the mechanism: the
+    sites are tried in the states listed under `scope.coverage` (O and OH, say), with up to `max_changed_sites`
+    sites changed at once (2 by default; null for every combination), and surfaces that a lattice translation
+    maps onto each other are built once. It is run, followed and checked like any campaign, and the campaigns
+    built on a picked surface reuse its relaxed surfaces and finished calculations.'
+  see:
+  - user-guide/surface-first.md#1-probe-adsorbates-on-the-sites
+  - tutorials/analysis.md#6-draw-the-surface-pourbaix-diagram
+- term: discovered intermediate
+  aliases:
+  - new intermediate
+  definition: An arrangement of the sites that a relaxation ended in and that the network did not list,
+    such as *OOH whose H went to a neighbouring bridging O, or the surface a released molecule left behind.
+    `mechanet review --discover STATE "why"` adds it to `network.json` as an intermediate of the campaign,
+    named like every other and with its symmetry images; the structure then counts for it (a surface left
+    behind gets a start of its own instead), and `mechanet pathways` proposes the steps and cycles through
+    it. It is your decision because one accidental structure is thin evidence, with no orientation search
+    and no spin variants of its own, and `--undiscover` removes it again.
+  see:
+  - user-guide/checking-results.md#a-new-intermediate
+  - science/relaxed-structures.md
+- term: entry point
+  aliases:
+  - entry-point group
+  definition: 'The standard Python packaging mechanism by which an installed package offers MechaNet a
+    plugin: its `pyproject.toml` names, under a group such as `mechanet.families`, the function or class
+    to load. The groups are `mechanet.reactions`, `mechanet.adsorbates`, `mechanet.families`, `mechanet.commands`
+    and `mechanet.calculators`; the built-in oxygen and chlorine evolution use the same groups, and after
+    `pip install` the plugin is available to every project.'
+  see:
+  - extend/how-plugins-work.md#an-installed-package
+  - tutorials/other-reactions.md#3-load-hydrogen-evolution-from-a-plugin
+- term: --execute
+  aliases: []
+  definition: 'The option without which nothing is submitted to SLURM: `mechanet submit` without it shows
+    the jobs it would submit (it still prepares the states and writes their job scripts), and `mechanet
+    cleanup` without it only lists the restart files it would delete. A refill that `submit --refill --execute`
+    set up goes on submitting as its jobs end, and `refill --tick` submits for it. Each command page says
+    what the command can touch.'
+  see:
+  - user-guide/index.md#the-phases-of-a-study
+  - reference/cheat-sheet.md#commands-at-a-glance
+  - user-guide/cluster.md#what-submit-does
+- term: free molecule
+  aliases:
+  - molecule that has formed
+  - free_molecules
+  definition: A product molecule that has formed in a relaxed structure and only rests on the surface,
+    read as a molecule rather than as the adsorbate the start was built with. The reaction declares which
+    species can do this and by what test (`Reaction.free_molecules`; for OER, O₂ with an O–O bond of at
+    most 1.26 Å and no atom closer than 2.20 Å to a metal); such a structure gives its intermediate no
+    energy and is listed under no bound minimum. `topology.free_molecules` in project.yaml changes the
+    limits or switches the reading off.
+  see:
+  - extend/species.md#a-molecule-that-has-formed
+  - user-guide/checking-results.md#no-bound-minimum
+- term: Gmax(U)
+  aliases:
+  - G_max(U)
+  - Gmax_U_eV
+  definition: 'Exner''s descriptor of a cycle at potential U: the largest free-energy climb from an intermediate
+    to any later one along the cycle (which starts right after the product is released), leaving out the
+    overall reaction, so that two uphill steps in a row add up; zero or less means the cycle runs downhill
+    all the way. `mechanet thermo` reports it for every cycle, with the related `cyclic_span_eV`, the
+    largest climb over the repeating cycle, which also counts a climb from the end of one turnover into
+    the next [Exner 2020, 2023; Razzaq 2023].'
+  see:
+  - science/descriptors.md
+  - tutorials/analysis.md#1-screen-before-the-frequencies
+  - user-guide/surface-first.md#a-site-that-rests-in-an-intermediate
+- term: intermediate
+  aliases:
+  - node
+  definition: One configuration of the surface in the network, defined by the state of every reactive
+    site (empty, O, OH, OOH, a vacancy, ...) and computed as one whole-slab calculation; adsorption energies
+    are never added up. Each has an ID (`n_m0038OH_9b2a79`, or `ref` for the reference surface) and a
+    label (`*OH₃₈`), and its energy is the lowest of the structures accepted for it; a symmetry image
+    takes the energy of its representative.
+  see:
+  - user-guide/following.md#reading-the-labels
+  - user-guide/checking-results.md#the-outcomes
+- term: lattice-oxygen families
+  aliases:
+  - lattice-oxygen routes
+  - lattice_vacancy
+  - lattice_ring
+  - lattice_pair
+  - lattice_hop
+  definition: 'Four OER families (`lattice_vacancy`, `lattice_ring`, `lattice_pair`, `lattice_hop`) that
+    write published lattice-oxygen mechanisms step by step, as hypotheses transferred from perovskites
+    and cobalt oxides: an O of the lattice, which must be a reactive site, bonds to the adsorbed O or
+    to another lattice O and leaves with it as O₂, and water refills the vacancies. They are not in the
+    default set; name them in `scope.families` or use the scope `all`. A cycle in which the O–O bond,
+    or the O that changes its place, forms in the same step as a proton–electron transfer is written both
+    as drawn (`..._concerted`) and in two parts (`..._resolved`).'
+  see:
+  - science/families/index.md
+  - user-guide/checking-results.md#atoms-that-changed-places
+- term: limiting potential
+  aliases:
+  - U_L
+  - limiting_potential_V
+  definition: 'The potential closest to equilibrium at which every step of a cycle runs downhill: the
+    lowest such potential for an anodic reaction such as OER, the highest for a cathodic one. A chemical
+    step must be downhill at every potential, so a cycle with an uphill chemical step has no limiting
+    potential and is reported with how far uphill that step is. The thermodynamic overpotential η_TD (`eta_TD`)
+    is its distance from the equilibrium potential, U_L − U_eq for anodic and U_eq − U_L for cathodic
+    reactions (U_eq = 1.23 V for OER with the 4.92 eV convention).'
+  see:
+  - science/descriptors.md
+  - tutorials/analysis.md#1-screen-before-the-frequencies
+- term: lock
+  aliases:
+  - .run.lock
+  - .submission.lock
+  definition: 'A marker that keeps two processes from working on the same thing at once: a run holds the
+    lock of its state folder (`<state>/.run.lock`), and the submission ledger has its own (`<campaign>/.submission.lock`).
+    Where the file system cannot lock files, a lock folder with host, process, SLURM job and start time
+    is used instead, and it counts as stale only when its SLURM job is no longer active or its process
+    on the same host has died.'
+  see:
+  - reference/stages.md#locks
+- term: magnetic solution
+  aliases:
+  - magnetic state
+  definition: 'The arrangement of local magnetic moments (those VASP prints inside the atomic spheres
+    with LORBIT) that a calculation converged to; two calculations are in different magnetic solutions
+    when a moment of at least 0.5 μB changed sign or a moment changed by more than 0.5 μB (`analysis.moment_change_muB`).
+    Every structure starts from the same MAGMOM and magnetic states are not searched, so MechaNet only
+    reports differences: within one state (where another solution excludes the free energy), along a cycle
+    (the spin check), and among the accepted variants of one intermediate, listed with their energy gap
+    by `select` and in `nodes.csv`.'
+  see:
+  - science/vibrations.md
+  - tutorials/analysis.md#3-look-at-one-cycle
+- term: mechanism family
+  aliases:
+  - family
+  definition: 'A named set of literature-proposed mechanisms that MechaNet writes on every site, or pair
+    of sites, it applies to: `aem` (adsorbate evolution on one site), `pair_coupling` (O–O coupling between
+    two sites), `bifunctional` (proton transfer to a neighbour) and so on, each recording its literature.
+    A family is a short Python function that writes intermediates, steps and cycles; the scope chooses
+    which families a campaign builds, `mechanet plugins` lists those loaded, and a plugin can add more.
+    Two serve other purposes: `coverage` builds terminations for Pourbaix diagrams, and `enumerated` every
+    occupancy of chosen sites, with every elementary step and balanced cycle between them.'
+  see:
+  - science/families/index.md
+  - get-started/what-you-can-study.md#mechanism-families
+  - tutorials/other-reactions.md#5-write-a-mechanism-family
+- term: method card
+  aliases:
+  - method_card.json
+  definition: 'A record of how a campaign''s energies are computed, written by `mechanet plan` to `<campaign>/method_card.json`:
+    the settings of the stage the energies come from, the protocol, the thermodynamic conventions, the
+    versions, and what the electrons of a calculation start from. The first `submit --execute` freezes
+    a copy (`method_card.frozen.json`) that is never written again, and every later card lists the sections
+    that changed since (`changed_since_first_submission`).'
+  see:
+  - reference/stages.md#records-in-a-stage-folder
+- term: molecular references
+  aliases:
+  - references file
+  - references.yaml
+  definition: The free energies of the molecules the analysis needs, H₂ and H₂O (with Cl₂ for CER, and
+    the species a plugin reaction requires), each E0 plus a free-energy correction computed with the slab's
+    functional, PAW datasets, cutoff, dispersion and solvation, kept in `inputs/references.yaml`. `mechanet
+    references --molecules` writes their VASP inputs, and `--collect` reads the results, records how they
+    were computed and sets the provenance flags it can check; MechaNet never substitutes literature values
+    and refuses an analysis with incomplete references.
+  see:
+  - tutorials/cluster.md#4-compute-the-molecular-references
+  - science/thermodynamics.md
+- term: no bound minimum
+  aliases:
+  - released
+  definition: 'The verdict on a relaxation in which the intermediate''s own adsorbate left the surface
+    as a molecule (an O₂ that lost its metal, a water that drifted off), or in which a molecule the reaction
+    declares has formed and rests on the surface: the structure gives its intermediate no energy and there
+    is nothing to decide. `mechanet review` says what was released and from where and names the surface
+    left behind, which `--discover` can add when the campaign does not list it; a molecule that is not
+    the intermediate''s own adsorbate needs your review instead. When every finished start of an intermediate
+    ends this way, it has no bound minimum from those starts (∅ on the status page), though a start from
+    other magnetic moments could still find one.'
+  see:
+  - user-guide/checking-results.md#no-bound-minimum
+  - science/vibrations.md
+- term: partial Hessian and frequency region
+  aliases:
+  - partial-Hessian region
+  - frequency mask
+  - frequency-active atoms
+  definition: 'The vibrational corrections come from a Hessian of part of the slab only, the frequency
+    region: the reactive ligand atoms and their H plus every atom an adsorbate adds (`slab.frequency_atoms`,
+    or a POSCAR mask, `slab.frequency_mask`), with the same background in every intermediate so that the
+    corrections are comparable; the rest is frozen, and instabilities there cannot be seen. `05_freq`
+    computes it by finite displacements: every active coordinate is moved by +0.015 and −0.015 Å (`frequency.potim`)
+    in two single points, each a restartable unit, all run one after the other in the state''s own job,
+    so N active coordinates cost 2N single points.'
+  see:
+  - user-guide/frequencies.md#how-the-displacements-run
+  - science/sites.md
+- term: pathway ranking
+  aliases:
+  - pathway discovery
+  - pathways --rank
+  definition: '`mechanet pathways` treats the network as a graph, proposes the elementary steps between
+    existing intermediates that no family wrote, and finds every balanced cycle, curated or not, up to
+    6 steps on up to 2 sites by default, at no DFT cost. With `--rank` it evaluates every cycle whose
+    energies exist at each potential and finds the lowest limiting potential exactly over cycles of any
+    length, a bottleneck-path form of the search of Govind Rajan and Carter (2020). A winning cycle that
+    no family wrote is reported as a discovered cycle, a hypothesis with the same status as the curated
+    ones, which `--adopt` copies into the network.'
+  see:
+  - science/pathways.md
+  - tutorials/analysis.md#5-rank-every-pathway-not-only-the-written-ones
+  - tutorials/first-network.md#8-find-cycles-nobody-wrote-down
+- term: pilot
+  aliases:
+  - --pilot
+  definition: 'A small first batch of calculations, chosen with `mechanet submit --pilot`: the reference
+    surface, one start per adsorbate type and the most crowded start. It tests your DFT settings on the
+    HPC system before the whole campaign is submitted and measures the timings from which `mechanet plan`
+    then estimates the node-hours of the campaign.'
+  see:
+  - tutorials/cluster.md#5-run-the-pilot
+- term: plugin
+  aliases:
+  - plug-in
+  definition: A piece of Python that adds reservoir species, reactions, adsorbates, mechanism families,
+    commands or ML calculators to MechaNet; everything chemistry-specific is a plugin, the built-in oxygen
+    and chlorine evolution included. A plugin is either a local file listed under `plugins:` in project.yaml,
+    which defines `register(registry)` and is copied into every campaign, or an installed package that
+    offers entry points. `mechanet plugins` lists what is loaded. An installed plugin that fails to load
+    is left out and reported, and the other commands keep working; a broken local file stops `init` and
+    `generate`.
+  see:
+  - extend/how-plugins-work.md
+  - tutorials/other-reactions.md#3-load-hydrogen-evolution-from-a-plugin
+- term: pre-screening
+  aliases:
+  - prescreen
+  definition: 'An optional pass before DFT: `mechanet prescreen` relaxes every start with a fast calculator,
+    usually an ML potential such as MACE or UMA, checks each relaxed structure as `collect` checks a DFT
+    result, and lists the starts worth DFT (`prescreen/suggested_states.txt`, for `submit --states @FILE`).
+    It leaves out only redundancy (copies of a lower start, and starts more than 0.20 eV above the lowest
+    of their intermediate or beyond its three lowest) and keeps every start the potential changed, since
+    that may be a new intermediate. Nothing in the campaign changes, and the ML energies never enter reaction
+    energies, limiting potentials or Pourbaix diagrams.'
+  see:
+  - user-guide/prescreening.md#what-it-suggests
+  - user-guide/prescreening.md#what-it-does-not-do
+- term: project
+  aliases:
+  - project.yaml
+  - project folder
+  definition: 'The folder `mechanet init` writes for one study from a slab file: `project.yaml`, which
+    records every decision (slab, sites, reaction, scope, DFT settings, cluster, plugins), the INCAR and
+    KPOINTS templates and the references file in `inputs/`, and the site map in `slab/`. You edit project.yaml
+    (a misspelled key is refused with a suggestion), and `mechanet generate` turns it into campaigns inside
+    the folder, where every command finds the project and its campaign by itself.'
+  see:
+  - reference/project-yaml.md#the-top-level
+  - tutorials/first-network.md#4-read-the-project-file
+- term: protocol
+  aliases:
+  - frequency.central
+  - final protocol
+  - refine protocol
+  definition: The sequence of stages a state runs, chosen with `frequency.central` before `prepare`. `final`,
+    the default that `mechanet init` writes, runs `01_loose` → `02_final` → `04_static` → `05_freq` and
+    takes the energy from `02_final`, so energy and frequencies belong to the same geometry and settings;
+    `refine` adds a tighter re-relaxation, `03_refine`, and takes the energy from `04_static`. A prepared
+    state keeps its protocol; elsewhere the word also means your DFT settings as a whole, as in "the pilot
+    tests your protocol".
+  see:
+  - science/stages.md#two-protocols
+- term: reading by position
+  aliases:
+  - read by position
+  - read by where the atoms are
+  definition: 'A second reading of a relaxed structure for when atoms changed places, so that their names
+    no longer say where they are: the outer O of M–OO dropped into a vacancy, a lattice O joined the adsorbed
+    O, an adsorbate moved to the next metal. If the reading by names fails and no molecule left or formed,
+    each site is given to the one atom bonded to every metal of the site and to no other; the result counts
+    like any other reading only if the sites then account for every atom and metal contact, and an atom
+    of the slab that is no site never takes a site. `mechanet review` names the atom taken for each site,
+    and `topology.read_by_position: false` reads by names only.'
+  see:
+  - user-guide/checking-results.md#atoms-that-changed-places
+  - science/relaxed-structures.md
+- term: reference surface
+  aliases:
+  - native surface
+  - seed
+  - ref
+  definition: 'The slab you supply, with every site in its native state: the common reference of every
+    intermediate, the structure the starts are built from, and the zero of every formation free energy,
+    with the ID `ref`. Its free energy is needed in every analysis, so the pilot and `select --candidates`
+    always include it; campaigns on a picked surface start from that relaxed surface but keep the reference
+    as their zero of energy, and for a slab file that carried adsorbates the reference is the slab without
+    them.'
+  see:
+  - science/sites.md
+  - user-guide/surface-first.md#two-levels-and-frequencies-for-the-candidates-only
+  - user-guide/recipes/carried-adsorbates.md
+- term: refill and job cap
+  aliases:
+  - --refill
+  - --max-active
+  - max_active_jobs
+  definition: The job cap (`--max-active N`, or `max_active_jobs` in the cluster profile) keeps at most
+    N of a campaign's jobs pending or running, and the states beyond it are deferred. With `--refill`
+    the selected states are kept in `refill.json`, and every job of the campaign that ends submits the
+    next ones up to the cap, by the same rules as `submit` (with `--submit-from login`, a loop of `mechanet
+    refill --tick` on the login node does the submitting). The refill never passes on `--retry`, leaves
+    states that made no progress to you, and pauses itself when a problem would repeat in every job.
+  see:
+  - user-guide/cluster.md#job-cap
+- term: registry
+  aliases:
+  - plugin registry
+  definition: 'The list of everything MechaNet has loaded: reactions, reservoir species, adsorbates, mechanism
+    families, commands, ML calculators and literature records, from the built-in chemistry, installed
+    packages and the project''s plugin files. A plugin''s `register(registry)` function adds its pieces
+    with calls such as `registry.add_family` or `registry.add_calculator`; `mechanet plugins` shows what
+    it holds, and a mechanism family can read it as `ctx.registry`.'
+  see:
+  - extend/how-plugins-work.md#the-registry
+  - extend/families.md
+- term: reservoir vector
+  aliases:
+  - ν
+  definition: 'The amount of each solution or gas species a step produces, negative when consumed, such
+    as `{H2O: -1, H+: 1}` for *O + H₂O → *OOH + H⁺ + e⁻; the electrons follow from charge balance and
+    count as positive when released to the electrode. Each step must balance the change of the surface
+    element by element, and every cycle must add up to exactly one turnover of its reaction (OER: `{H2O:
+    -2, H+: 4, O2: 1}`), which `mechanet validate` checks.'
+  see:
+  - science/thermodynamics.md
+  - extend/reactions.md
+- term: resting state
+  aliases: []
+  definition: 'The most stable intermediate of the network at a given potential: every computed intermediate''s
+    formation free energy from the reference surface is ranked at each potential (`resting_states.csv`),
+    leaving out transient nodes, which give the product off without electron transfer. When an intermediate
+    outside a cycle is more stable than every candidate of that cycle, the difference is the cycle''s
+    `resting_state_penalty_eV`; this finds thermodynamic sinks among the computed intermediates, not a
+    kinetically populated state.'
+  see:
+  - science/descriptors.md
+  - tutorials/analysis.md#1-screen-before-the-frequencies
+  - user-guide/surface-first.md#a-site-that-rests-in-an-intermediate
+- term: retry
+  aliases:
+  - --retry
+  definition: Running a stage again after a failed attempt, one in which VASP finished but the result
+    is unusable (not converged, force criterion missed, a restart that fell back, a fatal error, a nonzero
+    launcher code). It happens only when you ask with `mechanet submit --retry`, never automatically and
+    never through the refill; the settings stay as they are, and `vasp.max_attempts` (2) limits the attempts
+    per stage.
+  see:
+  - user-guide/when-runs-stop.md#continue-or-retry
+  - user-guide/following.md#six-groups
+- term: review and decision
+  aliases:
+  - mechanet review
+  - review.json
+  definition: '`mechanet review` collects the campaign, then lists every finished structure that gives
+    no energy to its own intermediate, says in plain words what changed and which complete cycles it holds
+    up (a cycle is held up when all its intermediates have finished but one has no accepted structure),
+    and what to do. You decide with `--accept STATE "why"` (it is still its intermediate) or `--assign
+    STATE NODE "why"` (another intermediate of the same composition), written with your reason to `states/STATE/review.json`
+    and applied at the next collect, or with `--discover` (a new intermediate); `--clear` removes a decision.
+    Accept only what you would defend in a paper: everything that moved enters the intermediate''s energy.'
+  see:
+  - user-guide/checking-results.md#deciding
+  - user-guide/checking-results.md#the-command
+- term: RHE and SHE
+  aliases:
+  - reversible hydrogen electrode
+  - standard hydrogen electrode
+  definition: 'The two potential scales MechaNet reports on, related by U_SHE = U_RHE − kT ln10 · pH (0.059
+    V per pH unit at room temperature). Each reaction has its own: RHE for OER, on which an OER step''s
+    free energy does not depend on pH, and SHE for CER; `--scale` reports on the other one, and the potentials
+    set in project.yaml keep their physical meaning when converted.'
+  see:
+  - science/thermodynamics.md
+  - tutorials/analysis.md#2-compute-the-free-energies
+- term: scope
+  aliases: []
+  definition: 'The part of project.yaml that decides what a campaign builds, and so how many calculations
+    it needs: the mechanism families (`scope.families`), the largest distance between the two sites of
+    a pair (`pair_max_distance_A`, 3.3 Å) and the settings of the `coverage` and `enumerated` families.
+    `mechanet init --scope` offers presets: `aem` and `aem+bifunctional` (for OER), `core` and `all`.
+    `core`, the default, holds the core families, the curated literature set of the reaction (for OER
+    `aem`, `surface_bridge`, `pair_coupling`, `terminal_bridge_coupling`, `bifunctional`, `hydrated` and
+    `walden`; for CER `cer_volmer_heyrovsky` and `cer_ocl`), and `all` adds every other family of the
+    reaction, such as `oo_oo` and the lattice-oxygen routes.'
+  see:
+  - tutorials/own-slab.md#3-create-the-project-with-a-first-scope
+  - reference/project-yaml.md#scope
+- term: screening level
+  aliases:
+  - --electronic-only
+  - --screening
+  definition: 'A free energy estimated without frequencies: the electronic energy plus tabulated zero-point
+    and entropy corrections for each atom an intermediate adds or removes (0.30 eV per H and 0.05 eV per
+    O by default, chosen for O-bound OER intermediates on oxides), used by `thermo --electronic-only`
+    and by `pourbaix --screening`, which takes the `02_final` energy and so works as soon as a surface
+    has relaxed. Every table and figure names its level (`CHE_screening_...` here, `CHE_with_partial_Hessian_free_energy`
+    with frequencies), so a screening number cannot pass for a free energy: it shows which cycles and
+    surfaces deserve frequencies and is not a result to publish.'
+  see:
+  - tutorials/analysis.md#1-screen-before-the-frequencies
+  - user-guide/surface-first.md#two-levels-and-frequencies-for-the-candidates-only
+- term: select
+  aliases:
+  - mechanet select
+  definition: '`mechanet select` chooses which accepted `02_final` variants of each intermediate go on
+    to the single point and the frequencies: those within 0.10 eV of the intermediate''s lowest, at most
+    two, after merging variants that relaxed into the same minimum (energies within 5 meV, every atom
+    within 0.1 Å of a partner of its element, moments within 0.5 μB). It writes `thermo_selection.json`,
+    which `submit --selected --through freq` runs; options narrow it to some cycles, families or intermediates,
+    to one variant per intermediate (`--max-per-node 1`) or to the Pourbaix candidates (`--candidates`).'
+  see:
+  - tutorials/cluster.md#8-collect-select-frequencies
+  - user-guide/frequencies.md#fewer-structures-for-the-frequencies
+  - reference/project-yaml.md#thermo_selection
+- term: shared proton and tautomer
+  aliases:
+  - shared H
+  definition: A shared proton is an H of the reference slab held between two O in a short hydrogen bond
+    (O···O near 2.5 Å; within 1.6 Å of both O and 1.25 Å of one), owned by neither. When both of its O
+    are sites that the intermediate leaves native, a relaxation that leaves the proton on the other O
+    gives the same intermediate in another tautomer, which is accepted for it; the intermediate's free
+    energy is that of its lowest tautomer, and `thermo` checks that the intermediates of each cycle were
+    computed in consistent tautomers (`tautomer_check`). Next to a site the intermediate changes, where
+    the proton ends is chemistry and decides the intermediate.
+  see:
+  - user-guide/checking-results.md#shared-protons-tautomers
+  - science/relaxed-structures.md
+- term: site
+  aliases:
+  - reactive site
+  definition: 'A place on the surface where the chemistry happens: a ligand atom (an exposed O on one
+    metal, `terminal`, or on two, `bridge`; an O on three metals, `mu3`, or in the lattice, `framework`,
+    only when you declare it) or an open metal site (an exposed metal with fewer ligands than inside the
+    slab, the adsorbate pointing along the missing ligand; on a metal surface, a top site). `mechanet
+    init` proposes the sites and draws them in `slab/site_map.html`; each has a native state (O, OH or
+    H2O; `empty` for an open metal site) and an ID, the atom ID of a ligand site (`a0016`, the 16th atom
+    of the slab file) or `m` with the metal''s number (`m0038`). An intermediate is defined by the state
+    of every site.'
+  see:
+  - science/sites.md
+  - tutorials/first-network.md#3-check-the-sites
+  - reference/project-yaml.md#sites
+- term: site class
+  aliases:
+  - terminal-class site
+  - bridge-class site
+  definition: 'The two classes the mechanism families sort sites into: `terminal` for a site on one metal
+    (a terminal ligand or an open metal site, labelled `*`) and `bridge` for an O on two or more metals
+    (bridge, μ3 and lattice sites, labelled `μ-`, or `μ₃-` on three metals). The class decides where a
+    mechanism runs: `aem` on terminal-class sites, `surface_bridge` on bridge-class ones, `pair_coupling`
+    between two O of the same class and `terminal_bridge_coupling` between one of each. The count of
+    "site class(es) by translation" that `mechanet init` prints is something else: groups of sites that a
+    lattice translation of the slab maps onto each other.'
+  see:
+  - science/families/index.md
+  - tutorials/other-reactions.md#5-write-a-mechanism-family
+  - user-guide/following.md#reading-the-labels
+- term: site pair
+  aliases:
+  - pair of sites
+  definition: Two reactive sites within `scope.pair_max_distance_A` (3.3 Å by default) of each other,
+    on which the two-site families (O–O coupling, bifunctional proton transfer, lattice-oxygen routes)
+    write their mechanisms. The distance is a declared limit of the search, not proof that more distant
+    chemistry is impossible; `mechanet init` reports the number of pairs, and in the status grid a row
+    such as `*₄₆ · μ₁₆` is a pair.
+  see:
+  - science/families/index.md
+  - user-guide/following.md#the-grid-of-mechanisms
+- term: spin check
+  aliases:
+  - spin_check
+  definition: 'A check of the local magnetic moments along a cycle: the moments of the structures whose
+    energies are used are matched atom by atom, and a step is flagged when, between its two intermediates,
+    a moment of at least 0.5 μB changes sign anywhere, or a moment more than 3.6 Å from every metal of
+    the cycle''s sites changes by more than 0.5 μB (`analysis.moment_change_muB`, `analysis.moment_site_radius_A`).
+    A flagged step compares two magnetic solutions, or an oxidation that went away from the site, so its
+    ΔG contains that difference; the check never changes an energy (`spin_check` in `cycles.csv`, `show-cycle`,
+    the profile).'
+  see:
+  - tutorials/analysis.md#3-look-at-one-cycle
+  - science/vibrations.md
+- term: stage
+  aliases:
+  - 01_loose
+  - 02_final
+  - 03_refine
+  - 04_static
+  - 05_freq
+  definition: 'One part of the VASP calculation of a state, in its own folder: `01_loose` (relaxation
+    with loose settings), `02_final` (relaxation with the final settings), `03_refine` (a tighter re-relaxation,
+    refine protocol only), `04_static` (a single point at the relaxed geometry with tighter electronic
+    convergence) and `05_freq` (the frequencies by finite displacements). `--through` names the last stage
+    to run, and accepted stages are skipped. `05_freq` starts only after `04_static` passes the static
+    check (largest force on a frequency-active atom at most 0.035 eV/Å in the final protocol, and there
+    the same E0 and moments as `02_final`); a state that fails gets `05_freq/BLOCKED.json` and waits.'
+  see:
+  - science/stages.md
+- term: start
+  aliases:
+  - starting structure
+  - variant
+  definition: 'A starting structure for DFT: one placement of an intermediate''s new atoms on the slab,
+    found by a scored search over orientations that rejects clashes. Most intermediates get several, written
+    as states `__v1`, `__v2`, ...: the best placements that differ by at least 0.75 Å, chosen where possible
+    to differ in kind (an H that donates a hydrogen bond and one that is free, end-on and side-on O₂)
+    and, beyond those, pointing at other neighbours, while a placement that a rotation or mirror of the
+    slab turns into another is not written twice. The starts of one intermediate are also called its variants,
+    above all once relaxed and compared (`select`, magnetic solutions).'
+  see:
+  - science/starting-structures.md
+  - user-guide/prescreening.md
+- term: state
+  aliases:
+  - state folder
+  definition: 'One starting structure of one intermediate together with its stages: the unit that is prepared,
+    submitted as a SLURM job, run and checked. It lives in `campaign/states/STATE/` (with `run.json`,
+    a folder per stage and any `review.json`), and its ID is the intermediate''s ID plus the start number
+    (`n_0016OH_m0046O_845654__v1`; `ref` for the reference surface). The same word also names what a site
+    holds (O, OH, empty), as in "native state" or the states listed under `scope.coverage`.'
+  see:
+  - user-guide/following.md#six-groups
+  - reference/cheat-sheet.md#files-at-a-glance
+- term: step
+  aliases:
+  - edge
+  definition: A transformation of one intermediate into another, written as a balanced reaction equation
+    (`*O₃₈ + H₂O → *OOH₃₈ + H⁺ + e⁻`) that exchanges species with the solution and the gas (its reservoir
+    vector). A step is electrochemical when an electron crosses the interface, so its free energy shifts
+    with the potential, and chemical when none does, so no potential drives it and an uphill chemical
+    step leaves its cycle without a limiting potential. Steps are written by the families or proposed
+    by `mechanet pathways`.
+  see:
+  - science/thermodynamics.md
+  - user-guide/following.md#one-cycle
+- term: submission ledger
+  aliases:
+  - submissions.json
+  - ledger
+  definition: The file `<campaign>/submissions.json`, in which `mechanet submit` records every sbatch
+    it makes, with the state and the job ID. `status`, the job cap and the next `submit` read it to know
+    which jobs exist; when the outcome of a submission is unknown (a lost connection, a timeout), the
+    state is skipped (`skipped_submission_unknown`) until you record what `squeue` or `sacct` show with
+    `mechanet resolve-submission`.
+  see:
+  - user-guide/cluster.md#what-submit-does
+- term: surface Pourbaix diagram
+  aliases:
+  - Pourbaix diagram
+  definition: A map of the most stable computed termination over pH and potential. Each computed intermediate's
+    formation free energy from the reference surface, by exchange of water and of protons with electrons
+    (also Cl⁻ for CER), is linear in potential and pH, and each termination's region is where it is lowest,
+    found exactly; terminations that were not computed cannot appear, and configurational entropy and
+    interactions beyond the cell are neglected. A termination that gives the product off without electron
+    transfer (bound O₂) is left out, and one whose electrochemical release runs downhill is marked †,
+    an intermediate under turnover rather than a resting surface [Hansen 2008].
+  see:
+  - science/pourbaix.md
+  - tutorials/analysis.md#6-draw-the-surface-pourbaix-diagram
+  - user-guide/surface-first.md#2-read-the-diagram-and-list-the-candidates
+- term: symmetry image
+  aliases:
+  - lattice-translation image
+  - translation image
+  - symmetry twin
+  definition: 'An intermediate that a lattice translation of the slab maps onto another (keeping, within
+    0.005 Å, the fixed atoms, the frequency region and any starting moments given atom by atom): the two
+    are the same calculation, so only the representative is computed and the image inherits its energy
+    (`computed_by`). Cycles related in the same way form one class, and "symmetry-unique" counts and lists
+    show one representative per class. Rotations and mirrors of the slab only keep two starts of one intermediate
+    from being written twice, and the merging assumes that both converge to the same electronic solution.'
+  see:
+  - science/sites.md
+  - tutorials/first-network.md#5-build-the-network
+- term: termination
+  aliases: []
+  definition: 'A surface as the Pourbaix analysis sees it: one computed pattern of site states, an intermediate
+    of a mechanism or coverage campaign, formed from the reference surface by exchanging water, protons
+    and electrons. The slab file carries one termination and under reaction conditions the sites may hold
+    others; the `coverage` family builds terminations of chosen sites, and a surface Pourbaix diagram
+    shows which computed termination is most stable where.'
+  see:
+  - science/pourbaix.md
+  - user-guide/surface-first.md
+- term: transient node
+  aliases:
+  - transient
+  definition: An intermediate that gives the reaction's product off downhill without electron transfer,
+    at every potential and pH, such as bound O₂ that desorbs. It can look very stable because the product
+    is not part of its formation energy, so it is not a candidate resting state and is left out of the
+    Pourbaix diagram (`--keep-transient` shows it), listed with the reason; an intermediate whose electrochemical
+    release runs downhill (*OOH above its release potential) stays and is flagged `releases_product_downhill`.
+  see:
+  - science/descriptors.md
+  - science/pourbaix.md
+- term: Walden mechanism
+  aliases:
+  - Walden step
+  - walden
+  definition: 'An OER route in which O₂ leaves the site as water attaches to it, so the bare site is never
+    formed: M–OO + H₂O → HO–M + O₂ + H⁺ + e⁻ (Exner, Adv. Sci. 2023). The `walden` family, a core OER
+    family, writes Exner''s mononuclear-Walden (*OH → *O → *OOH → *OO → *OH) and bifunctional-Walden cycles,
+    and `mechanet pathways` proposes a Walden step on any single site that holds *OO whose *OH, or bound
+    water, is an intermediate of the campaign. Applying it to O₂ on a bridging site is an extension made
+    in MechaNet, not taken from the papers, and whether the step has a low barrier is a kinetic question
+    the network does not answer.'
+  see:
+  - science/families/index.md

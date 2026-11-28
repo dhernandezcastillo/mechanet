@@ -1,0 +1,12 @@
+$ mechanet status coverage
+RuO2_110: 13 states, target 02_final (as last submitted)
+SLURM: 0 job(s) of this campaign (0 running, 0 queued)
+
+  ✓ finished 13   ▶ running 0   ◷ queued 0
+  ↻ to continue 0   ! needs you 0   ⋅ not started 0
+
+Intermediates: 12 of 12 have a finished structure
+Cycles: none in this network (`mechanet pourbaix` compares its surfaces)
+
+Page with every structure: coverage/status.html
+State lists for --states @FILE: mechanet status --list {finished,running,queued,active,continue,attention,not-started,todo}

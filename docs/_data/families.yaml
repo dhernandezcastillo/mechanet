@@ -1,0 +1,257 @@
+# What a mechanism family's page says beyond what the code gives it (its reaction, whether it is
+# built by default, its description and its sources) and the cycle drawn from the RuO2(110)
+# examples (docs/data/ruo2_snapshot.json). Every family of the plugin registry needs an entry, or
+# the documentation build stops. `cycle` picks which of the snapshot's cycles is drawn (default:
+# the shortest). Links in `notes` are relative to science/families/.
+
+families:
+  aem:
+    title: "Adsorbate evolution (`aem`)"
+    summary: >-
+      One site does all the work. Water binds to it as \*OH, which gives up its proton to become
+      \*O; a second water turns \*O into \*OOH, and O₂ leaves the bare site again. Each of the
+      four steps releases one proton and one electron to the electrode. It is the standard route
+      of the computational hydrogen electrode, and MechaNet writes it on every terminal site and
+      open metal of the slab.
+    builds: >-
+      \*OH, \*O, \*OOH and \*OO on each terminal site and open metal; the conventional release and
+      a bound-OO branch.
+    notes: |
+      ## The bound-O₂ branch
+
+      The same route with O₂ held on the site before it leaves: \*OOH gives up its proton to
+      \*OO, and O₂ then leaves in a chemical step, without an electron. A chemical step must run
+      downhill at every potential; if the release of O₂ from \*OO is uphill, this cycle gets no
+      limiting potential, and MechaNet reports how far uphill the step is
+      ([descriptors](../descriptors.md)).
+
+  surface_bridge:
+    title: "Surface-bridge cycles (`surface_bridge`)"
+    summary: >-
+      The chemistry happens on a bridging oxygen, one bound to two metals. A bridging OH is
+      oxidised to O, an OOH or OO group forms on the bridge, O₂ leaves and an oxygen vacancy
+      remains, which water refills. The family follows the surface-bridge cycles proposed for the
+      edges of layered double hydroxides.
+    builds: >-
+      Oxidation of bridging OH and O, bridge-bound OOH and OO, the O vacancy and its refill by
+      water.
+
+  pair_coupling:
+    title: "O–O coupling of two sites (`pair_coupling`)"
+    summary: >-
+      Two neighbouring O of the same kind of site, two terminal or two bridging, bond to each
+      other into an O₂-like unit; O₂ leaves and both sites are emptied. The family writes every
+      order in which the two sites are then refilled and deprotonated. These are O–O coupling
+      hypotheses, close to the lattice-oxygen mechanisms.
+    builds: >-
+      Adjacent O and O of the same site class, the coupled O₂-like structure, both sites emptied,
+      and every ordering of refill and deprotonation.
+
+  terminal_bridge_coupling:
+    title: "Terminal–bridge coupling (`terminal_bridge_coupling`)"
+    summary: >-
+      A terminal O, on one metal, bonds to the neighbouring bridging O, on two: the family makes
+      M=O, couples it to the bridging O and empties both sites as O₂ leaves.
+    builds: A terminal O coupling to a neighbouring bridge O.
+
+  bifunctional:
+    title: "Bifunctional mechanisms (`bifunctional`)"
+    summary: >-
+      The proton set free when water attacks a site, or when its OOH is deprotonated, goes to a
+      neighbouring O on the surface, the acceptor, instead of to the solution. The family writes
+      these cycles for every terminal-class site and each neighbour within the pair distance,
+      among them Exner's bifunctional mechanisms I and II and their resolved variants.
+    builds: >-
+      Proton transfer from the donor's OOH, or from the water attack, to a neighbouring acceptor;
+      Exner's BF-I and BF-II and their resolved variants.
+
+  hydrated:
+    title: "Hydrated sites (`hydrated`)"
+    summary: >-
+      Water bound to the site takes part: a site is refilled by bound water, the bound H₂O, OH
+      and O of a site appear as tautomers, and protons are relayed locally between neighbouring
+      groups.
+    builds: Bound-water refill, H₂O/OH/O tautomers and local proton relays.
+
+  walden:
+    title: "Walden mechanisms (`walden`)"
+    cycle: walden_m0038_mononuclear
+    summary: >-
+      O₂ leaves the site as water attaches to it, so the bare site is never formed:
+      \*OH → \*O → \*OOH → \*OO, then \*OO + H₂O → \*OH + O₂ + H⁺ + e⁻. The family writes Exner's
+      mononuclear-Walden cycle and the bifunctional-Walden cycle, in which the proton of the water
+      attack goes to a neighbouring O.
+    builds: >-
+      \*OH → \*O → \*OOH → \*OO, then O₂ leaves as water attaches; and the same with the proton of
+      the water attack going to a neighbouring O. The bare site is not an intermediate.
+    notes: |
+      ## Walden steps
+
+      The usual mechanisms let O2 leave first and water come afterwards, with the bare site
+      between the two. In a Walden step the two happen together: O2 leaves the site as water
+      attaches to it, so the bare site is never formed. Exner introduced it for the OER
+      (*Adv. Sci.* 2023, crediting Hess and Over, *ACS Catal.* **13**, 3433 (2023), for the motif)
+      with one proton–electron pair,
+
+      $$
+      \mathrm{M{-}OO + H_2O \rightarrow HO{-}M + O_2 + H^+ + e^-},
+      $$
+
+      as the last step of the mononuclear-Walden mechanism (eqs. 7–10: M–OH → M–O → M–OOH → M–OO →
+      HO–M) and of the bifunctional-Walden one (eqs. 15–18, where the proton of the water attack
+      goes to a neighbouring O that is deprotonated before the Walden step). Usama et al. (2025)
+      find these two preferred over the usual mechanisms on IrO2(110), and also treat the exchange
+      without charge transfer, \*OO + H2O → \*OH2 + O2, which they take from Ping, Nielsen and
+      Goddard (*J. Am. Chem. Soc.* **139**, 149 (2017)) and González et al. (*J. Catal.* **396**,
+      192 (2021)). A related exchange, O2 replacing adsorbed water, is the rate-limiting step
+      reported for O2 reduction on Fe–N–C (Yu et al., *J. Am. Chem. Soc.* **145**, 25352 (2023)).
+
+      Here both forms are declared for the OER (`Reaction.walden`), apart from the ordinary
+      elementary steps. The `walden` family writes Exner's two cycles; it is one of the default
+      families of a new OER project and mostly reuses the intermediates of `aem` and
+      `bifunctional` (on RuO2(110): two more intermediates and four more starts).
+      `mechanet pathways` proposes a Walden step on any single site that holds O2 whole (\*OO) and
+      whose \*OH (or bound H2O) is an intermediate of the campaign. What this does and does not say:
+
+      * A cycle with a Walden step does not pass through the bare site. When leaving the site bare
+        is costly, the usual cycles need a high potential for the release (or cannot be driven at
+        all, if the release has no electron), and the Walden cycle does not.
+      * The site model has one position per site, so the HO–M of the papers (water entering from
+        the other side than O2 leaves) and M–OH are the same intermediate. Whether the concerted
+        step has a low barrier is a kinetic question that this thermodynamic network does not
+        answer.
+      * A bound O2 whose Walden release runs downhill is treated like any other bound product in
+        the resting states ([descriptors](../descriptors.md)) and Pourbaix diagrams
+        ([surface Pourbaix diagrams](../pourbaix.md)): left out when the release has no electron,
+        flagged where an electrochemical one is downhill.
+      * The cited works apply the step to metal sites, and Usama et al. exclude lattice oxygen for
+        IrO2(110). The rule here follows the site occupancy, so `pathways` also proposes it for the
+        \*OO of a bridging site, where O2 leaves with the lattice O as water refills it. That use
+        is an extension made here, not taken from those papers. A release from two sites at once
+        (an adsorbed O with a lattice O) has no Walden form here.
+
+  oo_oo:
+    title: "OO–OO recombination (`oo_oo`)"
+    summary: >-
+      Two neighbouring terminal sites each hold OO, and their distal O atoms leave together as
+      O₂. The O₄ arrangement between them is written as a separate seed for a transition-state
+      search, never as an intermediate. Not in the default set.
+    builds: >-
+      Two neighbouring OO groups and the release of the distal O; O₄ kept as a transition-state
+      seed.
+
+  lattice_vacancy:
+    title: "Lattice oxygen through a vacancy (`lattice_vacancy`)"
+    summary: >-
+      A lattice O joins the adsorbate: M–OH + O(lattice) → M–OO next to a vacancy. O₂ then leaves
+      either as water goes to the metal, or into the vacancy, which leaves the metal bare for one
+      step; both endings are written. Not in the default set.
+    builds: >-
+      M–OH + O(lattice) → M–OO next to a vacancy; O₂ leaves as water goes to the metal, or into the
+      vacancy (the metal is then bare for one step).
+    notes: |
+      After Mefford et al. (2016, Fig. 6b, La1−xSrxCoO3−δ): M–OH + O(lattice) → M–OO + vacancy +
+      H⁺ + e⁻; M–OO + vacancy + H2O → M–OH + vacancy + O2 + H⁺ + e⁻; the vacancy is refilled as
+      lattice OH, which loses its proton. Zhou et al. (2020, Fig. 5c, Li2Co2O4) draw the same first
+      step and another release: O2 leaves the metal bare while water refills the vacancy, and OH
+      adsorbs on the metal afterwards (the single-metal-site route of the review of Zhang and Chai
+      2021). Both endings are written. What the lattice-oxygen families have in common, and what
+      they do not say, is on the [mechanism families](index.md#lattice-oxygen-routes) page.
+
+  lattice_ring:
+    title: "Lattice oxygen through an O–O ring (`lattice_ring`)"
+    summary: >-
+      The adsorbed O bonds to a lattice O, closing a three-membered M–O–O ring; with water the
+      metal gets OH and the O–O unit sits on the lattice position, from where O₂ leaves without an
+      electron, and the vacancy is refilled. Not in the default set.
+    builds: >-
+      The adsorbed O bonds to a lattice O; with water the metal gets OH and the O–O unit sits on the
+      lattice position, from where O₂ leaves.
+    notes: |
+      After Huang et al. (2019, Fig. 2a, Zn-substituted CoOOH): the O of M–OH bonds to the lattice
+      O as the proton and the electron leave (a three-membered M–O–O ring); with water the metal
+      gets OH and the O–O unit sits on the lattice position; O2 leaves from there without an
+      electron; the vacancy is refilled. What the lattice-oxygen families have in common, and what
+      they do not say, is on the [mechanism families](index.md#lattice-oxygen-routes) page.
+
+  lattice_pair:
+    title: "Two lattice oxygens (`lattice_pair`)"
+    summary: >-
+      Two lattice O bond as the second loses its proton; O₂ leaves while water refills one of the
+      two positions, and the other is refilled afterwards: the dual-metal-site route. Not in the
+      default set.
+    builds: >-
+      Two lattice O bond as the second loses its proton; O₂ leaves while water refills one of the
+      two positions.
+    notes: |
+      The dual-metal-site route of Zhang and Chai (2021), read from its reproduction by Wang et al.
+      (2023, Fig. 6d): of two bridging OH one loses its proton; the second loses its proton as the
+      two O bond; O2 leaves while water refills one of the two positions; the other is refilled.
+      Written for both choices of the first proton and of the position refilled with the release.
+      What the lattice-oxygen families have in common, and what they do not say, is on the
+      [mechanism families](index.md#lattice-oxygen-routes) page.
+
+  lattice_hop:
+    title: "A lattice oxygen hops (`lattice_hop`)"
+    summary: >-
+      Of two lattice O on one metal, one moves onto the other; O₂ leaves and two vacancies remain,
+      which water refills. The two middle steps carry no electron, as in the source. Not in the
+      default set.
+    builds: >-
+      One lattice O moves onto its neighbour; O₂ leaves and two vacancies are refilled.
+    notes: |
+      After Grimaud et al. (2017, Fig. 4e, perovskites): of two lattice O on one metal the
+      protonated one loses its proton; the other O moves onto it and leaves a vacancy; O2 leaves and
+      a second vacancy remains; both are refilled. The two middle steps have no electron, as in the
+      paper, which computes the first of them as −0.11 eV on SrCoO3 and +1.90 eV on LaCoO3. What the
+      lattice-oxygen families have in common, and what they do not say, is on the
+      [mechanism families](index.md#lattice-oxygen-routes) page.
+
+  cer_volmer_heyrovsky:
+    title: "Volmer–Heyrovsky (`cer_volmer_heyrovsky`)"
+    summary: >-
+      Chlorine evolution on a bare metal site: Cl⁻ gives up an electron and binds as \*Cl (the
+      Volmer step), and a second Cl⁻ takes it off as Cl₂, giving up another electron (the
+      Heyrovsky step).
+    builds: >-
+      \* + Cl⁻ → \*Cl + e⁻ and \*Cl + Cl⁻ → \* + Cl₂ + e⁻ on bare metal sites.
+
+  cer_volmer_tafel:
+    title: "Volmer–Tafel (`cer_volmer_tafel`)"
+    summary: >-
+      Two Volmer steps put Cl on two neighbouring bare sites, and the two \*Cl combine into Cl₂
+      in a chemical step without an electron (the Tafel step). Not in the default set.
+    builds: Two Volmer steps and 2 \*Cl → Cl₂ on neighbouring sites.
+
+  cer_ocl:
+    title: "Chlorine through OCl (`cer_ocl`)"
+    summary: >-
+      On an oxygen-covered site Cl⁻ binds to the O as \*OCl, giving up an electron; a second Cl⁻
+      takes the Cl off as Cl₂ with another electron, and \*O remains.
+    builds: >-
+      \*O + Cl⁻ → \*OCl + e⁻ and \*OCl + Cl⁻ → \*O + Cl₂ + e⁻ on O-covered sites.
+
+  coverage:
+    title: "Coverage (`coverage`)"
+    summary: >-
+      Not a mechanism: the terminations of chosen sites, for the surface Pourbaix diagram. It
+      builds every combination of the states listed for each site, with up to two sites changed at
+      once by default, and writes no steps or cycles. `mechanet generate --coverage` builds them as
+      a campaign of their own.
+    builds: Terminations only, for surface Pourbaix diagrams.
+    notes: |
+      Its settings are the `scope.coverage` block of project.yaml
+      ([scope](../../reference/project-yaml.md#scope)); [coverage and candidate
+      surfaces](../coverage.md) explains how the diagram leads to the surfaces a mechanism is built
+      on.
+
+  enumerated:
+    title: "Enumerated (`enumerated`)"
+    summary: >-
+      For one to three chosen sites: every occupancy, every elementary step between them and every
+      balanced cycle, found by enumerating the graph instead of taken from the literature.
+    builds: Every occupancy of chosen sites, every elementary step, every balanced cycle.
+    notes: |
+      Its settings are the `scope.enumerate` block of project.yaml
+      ([scope](../../reference/project-yaml.md#scope)). [Pathway discovery](../pathways.md) finds
+      the cycles of any network the same way, at no DFT cost.

@@ -1,0 +1,2 @@
+$ mechanet plot-profile aem_m0038_AEM --potential 1.23 --no-moments
+wrote .../ruo2/campaign/analysis/profile_aem_m0038_AEM_1.23V.png and .../ruo2/campaign/analysis/profile_aem_m0038_AEM_1.23V.svg

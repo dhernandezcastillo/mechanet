@@ -1,0 +1,11 @@
+$ mechanet generate --coverage
+coverage: 20 surfaces on 4 sites, 12 distinct after symmetry (bridge: O, OH; open_metal: O, OH, empty; up to 2 sites changed at once)
+campaign: .../ruo2/coverage
+  coverage: 20 surfaces on 4 sites, 12 distinct after symmetry (bridge: O, OH; open_metal: O, OH, empty; up to 2 sites changed at once)
+  candidate nodes: 20
+  computed nodes: 12
+  symmetry equivalent nodes: 8
+  unique initial structures: 13
+  proposed edges: 0
+  complete stoichiometric cycles: 0
+  symmetry unique cycles: 0

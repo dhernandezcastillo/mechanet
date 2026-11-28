@@ -1,0 +1,9 @@
+$ mechanet thermo
+CHE_with_partial_Hessian_free_energy; potentials vs RHE, pH 0.0
+  intermediates with an energy: 9 of 9; cycles with every energy: 4 of 4
+  1.23 V (oer): lowest Gmax aem_m0038_AEM 0.555 eV; lowest eta_TD aem_m0038_AEM 0.363 V
+  1.43 V (oer): lowest Gmax aem_m0038_AEM 0.163 eV; lowest eta_TD aem_m0038_AEM 0.363 V
+  1.53 V (oer): lowest Gmax aem_m0038_AEM 0.063 eV; lowest eta_TD aem_m0038_AEM 0.363 V
+  1.63 V (oer): lowest Gmax aem_m0038_AEM -0.037 eV; lowest eta_TD aem_m0038_AEM 0.363 V
+  spin check (02_final moments): 0 of 4 cycles with moments need review; `mechanet show-cycle ID` lists the moments
+  tables in campaign/analysis

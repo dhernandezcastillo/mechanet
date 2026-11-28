@@ -1,0 +1,12 @@
+$ mechanet pourbaix --plot
+surface Pourbaix diagram (CHE_with_partial_Hessian_free_energy): pH 0 to 14, U -0.5 to 2.5 V vs SHE
+  most stable terminations, share of the window:
+    m0038:OOH                 46.9% (gives the product off downhill)
+    native                    30.3%
+    m0038:OH                  22.9%
+  at pH 0: native up to 0.82 V, m0038:OH up to 1.51 V, m0038:OOH above 1.51 V (gives the product off downhill)
+  at pH 7: native up to 0.41 V, m0038:OH up to 1.09 V, m0038:OOH above 1.09 V (gives the product off downhill)
+  at pH 14: native up to -0.01 V, m0038:OH up to 0.68 V, m0038:OOH above 0.68 V (gives the product off downhill)
+  left out: m0038:OO: bound O2 is given off downhill without electron transfer (e_91ed43e2e420, -0.111 eV at every U and pH)
+    (--keep-transient shows them)
+  files in .../ruo2/campaign/pourbaix: pourbaix.json, pourbaix.csv, pourbaix_1d.csv, pourbaix.png (each figure also as .svg)

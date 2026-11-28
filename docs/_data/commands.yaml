@@ -1,0 +1,193 @@
+# What the command pages add to the parser's own text: the group a command belongs to, what it can
+# touch (badges), and a few real examples. The summary, the options and the full --help come from
+# mechanet's argument parser at every build. Every command the parser has (except run-state, which
+# only jobs call) needs an entry here, or the documentation build stops.
+#
+# badges: read = only reads; write = writes files; submit = submits SLURM jobs; delete = deletes
+# files; download = downloads files. A badge may name the option that makes it happen (when).
+
+groups:
+  - name: Slab and project
+    about: Before anything is computed, on your computer.
+  - name: Network
+    about: The intermediates, steps and cycles, and what they will cost. No DFT.
+  - name: Cluster, references and models
+    about: Connect a project to your HPC system, the molecular references, the ML potentials.
+  - name: Calculations
+    about: Run, follow and continue the calculations of a campaign.
+  - name: Results
+    about: Read finished calculations, settle what changed, choose what continues.
+  - name: Analysis
+    about: Free energies, profiles, pathways, Pourbaix diagrams and the report.
+  - name: Plugins
+    about: What the installed reactions, families, adsorbates and commands are.
+
+commands:
+  init:
+    group: Slab and project
+    badges: [{kind: write}]
+    examples:
+      - mechanet init RuO2_110.vasp ruo2 --yes
+      - mechanet init SrCoO3_001.vasp srco --scope aem
+  inspect:
+    group: Slab and project
+    badges: [{kind: read}, {kind: write, when: "--out, --site-map"}]
+    examples:
+      - mechanet inspect SrCoO3_001.vasp --site-map srco_map.html
+  examples:
+    group: Slab and project
+    badges: [{kind: write, when: "a NAME"}]
+    examples:
+      - mechanet examples
+      - mechanet examples RuO2_110
+  generate:
+    group: Network
+    badges: [{kind: write}]
+    examples:
+      - mechanet generate
+      - mechanet generate --coverage --count
+  plan:
+    group: Network
+    badges: [{kind: write, note: "the method card"}]
+    examples:
+      - mechanet plan
+  list:
+    group: Network
+    badges: [{kind: read}]
+    examples:
+      - mechanet list
+  cycles:
+    group: Network
+    badges: [{kind: read}]
+    examples:
+      - mechanet cycles
+      - mechanet cycles --unique
+  show-cycle:
+    group: Network
+    badges: [{kind: read}]
+    examples:
+      - mechanet show-cycle aem_m0038_AEM
+  validate:
+    group: Network
+    badges: [{kind: write, note: "writes validation.json"}]
+    examples:
+      - mechanet validate
+  cluster:
+    group: Cluster, references and models
+    badges: [{kind: write}]
+    examples:
+      - mechanet cluster import vasp_job.sh --name hpc
+      - mechanet cluster show hpc
+      - mechanet cluster use hpc
+  references:
+    group: Cluster, references and models
+    badges: [{kind: write}]
+    examples:
+      - mechanet references --molecules refs --potcars
+      - mechanet references --collect refs
+  models:
+    group: Cluster, references and models
+    badges: [{kind: read}, {kind: download, when: "--download"}]
+    examples:
+      - mechanet models
+      - mechanet models uma --download
+  prescreen:
+    group: Calculations
+    badges: [{kind: write, note: "runs an ML potential on this computer"}]
+    examples:
+      - mechanet prescreen --calculator mace-mh1 --option device=cuda
+  prepare:
+    group: Calculations
+    badges: [{kind: write}]
+    examples:
+      - mechanet prepare
+      - mechanet prepare --potcars
+  submit:
+    group: Calculations
+    badges: [{kind: write, note: "prepares the states and their job scripts, also in a preview"}, {kind: submit, when: "--execute"}]
+    examples:
+      - mechanet submit --pilot
+      - mechanet submit --pilot --execute
+      - mechanet submit --states @todo.txt --execute
+      - mechanet submit --families aem --through freq --execute
+  refill:
+    group: Calculations
+    badges: [{kind: write}, {kind: submit, when: "--tick", note: "for a refill set up with --execute"}]
+    examples:
+      - mechanet refill
+      - mechanet refill --max-active 15
+      - mechanet refill --off
+  status:
+    group: Calculations
+    badges: [{kind: write, note: "status.html"}]
+    examples:
+      - mechanet status
+      - mechanet status --cycles
+      - mechanet status --list todo > todo.txt
+  resolve-submission:
+    group: Calculations
+    badges: [{kind: write}]
+    examples:
+      - mechanet resolve-submission STATE --job-id 1234567
+      - mechanet resolve-submission STATE --not-submitted
+  cleanup:
+    group: Calculations
+    badges: [{kind: read}, {kind: delete, when: "--execute"}]
+    examples:
+      - mechanet cleanup
+      - mechanet cleanup --execute
+  collect:
+    group: Results
+    badges: [{kind: write}]
+    examples:
+      - mechanet collect
+  review:
+    group: Results
+    badges: [{kind: write}]
+    examples:
+      - mechanet review
+      - mechanet review --accept STATE "why it is still its intermediate"
+      - mechanet review --assign STATE NODE "why"
+  select:
+    group: Results
+    badges: [{kind: write}]
+    examples:
+      - mechanet select
+      - mechanet select --candidates
+  thermo:
+    group: Analysis
+    badges: [{kind: write}]
+    examples:
+      - mechanet thermo
+      - mechanet thermo --electronic-only
+      - mechanet thermo --pH 0 --potentials 1.36,1.46,1.56
+      - mechanet thermo --temperature 333.15 --water-pressure 0.2 --references inputs/references_333K.yaml --out campaign/analysis_333K
+  plot-profile:
+    group: Analysis
+    badges: [{kind: write}]
+    examples:
+      - mechanet plot-profile aem_m0038_AEM --potential 1.23
+      - mechanet plot-profile aem_m0038_AEM --potential 1.23 --analysis campaign/analysis_333K
+  pathways:
+    group: Analysis
+    badges: [{kind: write}]
+    examples:
+      - mechanet pathways --rank
+      - mechanet pathways --rank --adopt best
+  pourbaix:
+    group: Analysis
+    badges: [{kind: write}]
+    examples:
+      - mechanet pourbaix --plot
+      - mechanet pourbaix --scale RHE --window 1.0:1.8 --figures
+  report:
+    group: Analysis
+    badges: [{kind: write}]
+    examples:
+      - mechanet report
+      - mechanet report --analysis campaign/analysis_333K
+  plugins:
+    group: Plugins
+    badges: [{kind: read}]
+    examples:
+      - mechanet plugins

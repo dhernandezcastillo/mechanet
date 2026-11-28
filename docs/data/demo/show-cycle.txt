@@ -1,0 +1,18 @@
+$ mechanet show-cycle aem_m0038_AEM
+aem_m0038_AEM: Adsorbate evolution (AEM)  [aem; oer]
+  Proposed on this surface. Sources: Rossmeisl et al. 2005, 2007; Man et al. 2011; Dionigi et al. 2020; Shi et al. 2025
+  sites: 38 = m0038: open site on Ru a0038 (bare)
+  1. *₃₈ + H₂O → *OH₃₈ + H⁺ + e⁻     electrochemical
+       ref -> n_m0038OH_9b2a79   [Refill the vacant site from water (or adsorb OH on a bare metal).]
+  2. *OH₃₈ → *O₃₈ + H⁺ + e⁻          electrochemical
+       n_m0038OH_9b2a79 -> n_m0038O_d0b786   [Paired proton/electron removal.]
+  3. *O₃₈ + H₂O → *OOH₃₈ + H⁺ + e⁻   electrochemical
+       n_m0038O_d0b786 -> n_m0038OOH_5560a2   [Water attack / hydroperoxo formation hypothesis.]
+  4. *OOH₃₈ → *₃₈ + O₂ + H⁺ + e⁻     electrochemical
+       n_m0038OOH_5560a2 -> ref   [O2 release with one PCET; path unverified.]
+  symmetry-equivalent: aem_m0046_AEM
+  local moments (muB, 02_final); spin check: consistent
+                                *₃₈     *OH₃₈      *O₃₈    *OOH₃₈
+    Ru a0038 (site metal)     +0.00     +0.42     +0.61     +0.28
+    O m0038 (bound)               -     +0.12     +0.68     +0.06
+    O d_m0038 (outer)             -         -         -     +0.03

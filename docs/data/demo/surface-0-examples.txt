@@ -1,0 +1,3 @@
+$ mechanet examples RuO2_110
+wrote RuO2_110.vasp (RuO2(110) 2x1, 48 atoms: bridging O and coordinatively unsaturated Ru (OER benchmark))
+next: mechanet init RuO2_110.vasp ruo2

@@ -1,0 +1,9 @@
+$ mechanet pathways --rank
+6 cycles of up to 6 steps on 2 sites: 4 of 4 curated cycles recovered, 2 discovered (1 symmetry-unique), 2 steps proposed
+ranking: CHE_with_partial_Hessian_free_energy; potentials vs RHE
+  oer: lowest limiting potential 1.593 V (eta_TD 0.363 V), aem_m0038_AEM, 4 steps, curated; exact over the 14 of 14 steps with energies
+    lowest Gmax at 1.23 V: aem_m0038_AEM 0.555 eV; aem_m0038_bound_OO 0.555 eV; discovered_6649cbbbc3 0.555 eV
+    lowest Gmax at 1.43 V: aem_m0038_AEM 0.163 eV; aem_m0038_bound_OO 0.163 eV; discovered_6649cbbbc3 0.163 eV
+    lowest Gmax at 1.53 V: aem_m0038_AEM 0.063 eV; aem_m0038_bound_OO 0.063 eV; discovered_6649cbbbc3 0.063 eV
+    lowest Gmax at 1.63 V: aem_m0038_AEM -0.037 eV; aem_m0038_bound_OO -0.037 eV; discovered_6649cbbbc3 -0.037 eV
+files: campaign/pathways/pathways.json, campaign/pathways/pathways.csv, campaign/pathways/ranking.json

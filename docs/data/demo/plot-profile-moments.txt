@@ -1,0 +1,3 @@
+$ mechanet plot-profile aem_m0038_AEM --potential 1.23
+wrote .../ruo2/campaign/analysis/profile_aem_m0038_AEM_1.23V.png and .../ruo2/campaign/analysis/profile_aem_m0038_AEM_1.23V.svg
+  lower panel: local moments of the active-site atoms; spin check: consistent

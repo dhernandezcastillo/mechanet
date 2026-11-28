@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use MechaNet, please cite it as below, together with the papers behind the mechanisms and descriptors you use."
+title: "MechaNet: automated construction and first-principles evaluation of mechanistic networks in electrocatalysis"
+type: software
+abstract: "MechaNet is an open-source Python framework for the automated construction and first-principles evaluation of mechanistic networks in heterogeneous electrocatalysis. Given a surface model, it identifies the reactive sites and, from a surface Pourbaix diagram of their terminations, the surfaces that are stable under the operating conditions. On each of these it enumerates the intermediates, elementary steps and catalytic cycles of the mechanisms proposed in the literature for the reaction (the oxygen and chlorine evolution reactions are included; others are added as plugins) and generates the adsorbate configurations of every intermediate. These are computed with VASP in a staged, restartable workflow on high-performance computing systems, and the free energies are analysed within the computational hydrogen electrode framework: resting states, limiting potentials, the descriptor Gmax(U) and the pathway of lowest overpotential across the network."
+authors:
+  - family-names: "Hernández-Castillo"
+    given-names: "David"
+    affiliation: "Faculty of Chemistry, Theoretical Catalysis and Electrochemistry, University of Duisburg-Essen, Universitätsstraße 5, 45141 Essen, Germany"
+    orcid: "https://orcid.org/0000-0002-2646-1644"
+  - family-names: "Exner"
+    given-names: "Kai S."
+    affiliation: "Faculty of Chemistry, Theoretical Catalysis and Electrochemistry, University of Duisburg-Essen, Universitätsstraße 5, 45141 Essen, Germany; Cluster of Excellence RESOLV, 44801 Bochum, Germany; Center for Nanointegration Duisburg-Essen (CENIDE), 47057 Duisburg, Germany"
+    orcid: "https://orcid.org/0000-0003-2934-6075"
+version: 0.2.0a1
+repository-code: "https://github.com/dhernandezcastillo/mechanet"
+date-released: 2026-11-28
+license: MIT
+keywords:
+  - electrocatalysis
+  - oxygen evolution
+  - chlorine evolution
+  - density functional theory
+  - computational hydrogen electrode
+  - reaction networks

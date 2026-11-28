@@ -1,0 +1,18 @@
+$ mechanet status --cycles
+RuO2_110: 11 states, target 02_final (02_final where never submitted)
+SLURM: 0 job(s) of this campaign (0 running, 0 queued)
+
+  ✓ finished 11   ▶ running 0   ◷ queued 0
+  ↻ to continue 0   ! needs you 0   ⋅ not started 0
+
+Intermediates: 5 of 5 have a finished structure
+Cycles (2 symmetry-unique): 2 with every intermediate finished, 0 partly, 0 not yet
+  aem                          2 cycles: 2 complete, 0 partly, 0 not yet
+
+Cycles (one mark per intermediate, release step last):
+  aem
+    *₃₈  AEM            ✓✓✓✓   4/4  aem_m0038_AEM
+    *₃₈  AEM, bound O₂  ✓✓✓✓✓  5/5  aem_m0038_bound_OO
+
+Page with every cycle, its steps and its structures: campaign/status.html
+State lists for --states @FILE: mechanet status --list {finished,running,queued,active,continue,attention,not-started,todo}
