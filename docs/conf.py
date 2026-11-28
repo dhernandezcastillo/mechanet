@@ -1061,7 +1061,7 @@ def surface_table_md():
     return "\n".join(rows) + "\n\n{.mn-figcap}\n" + caption + "\n"
 
 
-CITATION_KEYS = ("title", "version", "date-released", "repository-code", "license")
+CITATION_KEYS = ("title", "version", "date-released", "doi", "repository-code", "license")
 
 
 def citation_md(logger):
@@ -1078,7 +1078,9 @@ def citation_md(logger):
     out = [
         "::::{container} mn-ref",
         f"**{_cell(names)} ({year}).** {_cell(fields.get('title', ''))}. Version {fields.get('version')}, "
-        f"released {fields.get('date-released')}. <{fields.get('repository-code', '')}>",
+        f"released {fields.get('date-released')}."
+        + (f" [doi:{fields['doi']}](https://doi.org/{fields['doi']})." if fields.get("doi") else "")
+        + f" <{fields.get('repository-code', '')}>",
         "::::",
         "",
         "```bibtex",
@@ -1087,6 +1089,7 @@ def citation_md(logger):
         f"  title = {{{fields.get('title', '')}}},",
         f"  version = {{{fields.get('version')}}},",
         f"  year = {{{year}}},",
+        *([f"  doi = {{{fields['doi']}}},"] if fields.get("doi") else []),
         f"  url = {{{fields.get('repository-code', '')}}},",
         f"  license = {{{fields.get('license', '')}}}",
         "}",

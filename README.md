@@ -1,5 +1,7 @@
 # MechaNet
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24627797.svg)](https://doi.org/10.5281/zenodo.24627797)
+
 **Automated construction and first-principles evaluation of mechanistic networks in electrocatalysis**
 
 MechaNet is an open-source Python framework for the automated construction and first-principles
@@ -65,8 +67,9 @@ out.
 
 ## Citing
 
-If MechaNet helps your work, please cite the software
-([CITATION.cff](https://github.com/dhernandezcastillo/mechanet/blob/main/CITATION.cff)) and the
+If MechaNet helps your work, please cite the software, DOI
+[10.5281/zenodo.24627797](https://doi.org/10.5281/zenodo.24627797) for all versions (Zenodo gives each version a DOI of
+its own; [CITATION.cff](https://github.com/dhernandezcastillo/mechanet/blob/main/CITATION.cff)), and the
 papers behind the mechanisms and descriptors you use; see
 [Citing MechaNet](https://mechanet.readthedocs.io/en/latest/about/citing.html).
 

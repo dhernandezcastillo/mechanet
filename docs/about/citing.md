@@ -19,8 +19,9 @@ the keys of its papers, and `mechanet show-cycle` names them for one cycle. The
 This reference is written from `CITATION.cff` of the repository at every build of these
 pages. Cite the version that ran your study: the method card of the campaign records it
 (`mechanet_version` in `campaign/method_card.json`, which `mechanet plan` writes), and
-`mechanet --version` prints the one installed. `CITATION.cff` names no article about MechaNet
-itself, so the software is what you cite.
+`mechanet --version` prints the one installed. The DOI above stands for all versions of
+MechaNet; [Zenodo](https://doi.org/10.5281/zenodo.24627797) gives each version a DOI of its own and keeps
+its code. `CITATION.cff` names no article about MechaNet itself, so the software is what you cite.
 
 ## Credits
 
