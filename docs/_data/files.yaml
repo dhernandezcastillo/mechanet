@@ -634,6 +634,31 @@ groups:
         holds: "A campaign in a folder of your choice."
         edit: no
 
+  - folder: "record/"
+    about: "What the whole project has computed: every finished relaxation of every campaign, filed under the pattern it relaxed into and the minimum it reached."
+    files:
+      - path: "record/record.json"
+        written_by: "mechanet record (--out DIR writes elsewhere)"
+        when: "Every record; rewritten each time."
+        holds: "The groups of comparable campaigns, each with the campaigns read and the sha256 of the files read from them; per pattern its structures, minima, repeats, starts built and finished, where its energy comes from, the parents of its structures and whether it lies in the declared site states; the counts of attempted and observed patterns; the patterns built without a structure of their own, those still waiting, copies counted once, structures that name no pattern, campaigns left out. With --window also the diagram of each group, from the accepted structures and with the held ones."
+        edit: no
+        note: "Read from each campaign's analysis/states.json, network.json, config.json, sites.json and state.json files; no campaign is changed. Run `mechanet collect` on a campaign first."
+      - path: "record/patterns.csv"
+        written_by: "mechanet record"
+        when: "Every record."
+        holds: "One row per pattern: its sites, composition, whether it lies in the declared site states, structures, minima, repeats, starts built and finished, start families, lowest 02_final energy and the structure it comes from, spread and campaigns."
+        edit: no
+      - path: "record/structures.csv"
+        written_by: "mechanet record"
+        when: "Every record."
+        holds: "One row per filed structure: its pattern, campaign and state, what it was built as, how it got there, whether collect accepts it and whether its reading rests on one number, its energy, its minimum, the energy, atom and moment differences of its comparison, its parent and its kind of start."
+        edit: no
+      - path: "record/candidates.csv"
+        written_by: "mechanet record --window"
+        when: "A record with a potential window."
+        holds: "One row per candidate of each diagram (accepted: the structures collect accepts; with_held: the held ones as well): its rank, sites, composition, whether it lies in the declared site states, where it is stable or how far above the stable surface, and the structure that gives its energy."
+        edit: no
+
   - folder: "<DIR>/ of `mechanet references --molecules DIR` (refs/ in the docs)"
     about: "Ready-to-run VASP inputs for the molecular references, computed with the slab's protocol."
     files:

@@ -312,10 +312,11 @@ def _register_builtins(registry):
     oer.register(registry)
     cer.register(registry)
     coverage.register(registry)
-    from . import calculators, modelfiles, pathways, pourbaix, prescreen
+    from . import calculators, modelfiles, pathways, pourbaix, prescreen, record
 
     pathways.register_family(registry)
     registry.add_command("pourbaix", pourbaix.register_command)
+    registry.add_command("record", record.register_command)
     registry.add_command("pathways", pathways.register_command)
     registry.add_command("prescreen", prescreen.register_command)
     registry.add_command("models", modelfiles.register_command)

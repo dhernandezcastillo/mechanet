@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- **What a project has computed: `mechanet record`.** It reads every campaign of a project and
+  files every finished relaxation once:
+  - under the pattern of the sites it relaxed into, whatever its start was built as. Copies
+    shifted by a lattice translation of the slab count as one pattern.
+  - within that pattern, under the minimum it reached. Two structures are the same minimum only
+    when their energies, atoms and local moments all agree, within the limits `select` merges
+    duplicates with.
+
+  A calculation copied with `generate --from` counts once. Patterns whose every start relaxed into
+  another, and patterns still waiting for a start, are listed. Campaigns built with other DFT
+  inputs form groups of their own. The command writes `record/record.json`, `patterns.csv` and
+  `structures.csv` and changes no campaign. It does not yet change what `generate` builds.
+
+  The record also:
+  - counts the patterns attempted (built with a start), observed (holding a structure) and
+    observed only (reached by starts built as other patterns);
+  - names, for each structure, what its start was built from and the kind of start, and for
+    each pattern the structure its energy comes from;
+  - marks the patterns that lie outside the site states the coverage campaigns declare (water on
+    a metal when the coverage lists O and OH): they compete, but nothing is built around them
+    without a decision;
+  - lists the campaigns it read with the sha256 of the files read from them; `--only DIR` reads
+    the campaigns named and no other.
+
+  With `--window LO:HI` it draws the surface Pourbaix diagram of each group from all its
+  campaigns, at the level of `pourbaix --screening`, and lists the candidates
+  (`record/candidates.csv`). It draws it twice: from the structures `collect` accepts, and with
+  the held structures as well (except those whose reading rests on one number), and says what
+  they change. From one campaign alone it gives what `pourbaix --screening` gives for it.
+
 - **The method card names the water pressure and the tabulated corrections (card schema 4).**
   `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`
   are in its `thermodynamics` block, so a change of either after the first submission shows. A

@@ -200,6 +200,42 @@ thin evidence: no orientation search and no spin variants of its own. A campaign
 such a surface (`mechanet generate --on`) starts from that structure, with its atoms renamed
 by the place each one holds in it ([surface first](../user-guide/surface-first.md#3-pick-the-surfaces-and-build-the-mechanism-on-each)).
 
+## One intermediate, several minima
+
+The reading above says which intermediate a relaxed structure is: which adsorbate sits on which
+site. It does not say whether two structures of one intermediate are the same structure. Two
+starts of one intermediate can end in different minima. The water and hydroxyls may be
+hydrogen-bonded another way, an adsorbate may point another way, or the relaxation may have found
+another magnetic solution, with an extra charge on another metal. The energies of such minima can
+differ by tenths of an eV. An intermediate therefore takes the energy of its lowest structure
+(`mechanet pourbaix`, `select`, `thermo`), and the others are minima of the same intermediate,
+not repeats.
+
+Two structures of one intermediate are the same minimum only when all three of these agree:
+
+* their energies, within `thermo_selection.duplicate_energy_eV` (5 meV);
+* their atoms: every atom within `thermo_selection.duplicate_max_shift_A` (0.1 Å) of a partner
+  of its element. Atoms are matched by element, not by name, so two hydrogens that changed
+  places still match.
+* their local moments: each within `analysis.moment_change_muB` (0.5 μB).
+
+One criterion alone is not enough. Two minima can lie within a meV of each other with their
+waters arranged differently. Two others can carry the same moments and lie tenths of an eV apart.
+
+`mechanet select` merges such repeats before the frequencies. `mechanet record` files every
+finished structure of every campaign of a project this way
+([what a project has computed](../user-guide/surface-first.md#what-a-project-has-computed)).
+
+```{figure} ../images/surface-minima.svg
+:alt: A finished relaxation is read for its pattern; a pattern no campaign has is new; a known pattern is compared with its minima: a structure that agrees with one in energy, atoms and moments repeats it, one that differs in any of them is a new minimum, and the lowest gives the energy
+
+A finished structure is a new pattern, a new minimum of a known pattern, or a repeat of a minimum already found.
+```
+
+The three limits are choices. Between two relaxations that reach the same minimum, a loosely
+bound water can still move by more than 0.1 Å, which the geometry test then calls a new minimum.
+The record therefore keeps the three numbers of every comparison, not only the verdict.
+
 ## No bound minimum
 
 A relaxation in which a molecule leaves the surface (an O₂ that lost

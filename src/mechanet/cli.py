@@ -2073,6 +2073,7 @@ COMMAND_ORDER = (
     "plot-profile",
     "pathways",
     "pourbaix",
+    "record",
     "report",
     "plugins",
 )

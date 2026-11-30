@@ -373,3 +373,106 @@ of around the slab: the combinations of `scope.coverage` are counted from the su
 `max_changed_sites: 2` this probes, for example, OOH, OO and water next to a surface that a
 first pass with O and OH brought out, at a fraction of the cost of every combination. The
 campaign goes to `<project>/coverage_on_NAME`; surfaces the first pass has relaxed are copied.
+
+### What a project has computed
+
+After a few campaigns the same surface can lie in several of them. It may have been computed
+in one, copied into another, or reached by a start of a third that relaxed into it.
+`mechanet record` reads every campaign of the project and shows it all in one place:
+
+```bash
+mechanet record
+```
+
+Every finished relaxation is filed once:
+
+* **Under the pattern it relaxed into**, whatever its start was built as. A pattern and its
+  copies shifted by a lattice translation of the slab are one pattern. A structure that relaxed
+  into a pattern its campaign does not list is filed too, under the pattern it shows.
+* **Within that pattern, under the minimum it reached.** It is either a minimum of its own or a
+  repeat of one found before
+  ([one intermediate, several minima](../science/relaxed-structures.md#one-intermediate-several-minima)).
+* **A calculation copied by `generate --from` counts once.**
+
+The record also lists two kinds of pattern that hold no structure:
+
+* patterns that were built but whose every start relaxed into another pattern;
+* patterns that wait for a start to finish.
+
+Energies are compared only between campaigns built from the same slab, the same sites and the
+same DFT inputs (INCAR files, KPOINTS, and the INCAR tags project.yaml adds). A campaign built
+with another INCAR is listed as a group of its own.
+
+The command reads what each campaign's last `mechanet collect` wrote and changes no campaign. It
+writes three files into `<project>/record/`:
+
+* `record.json`: everything;
+* `patterns.csv`: one row per pattern, with its structures, minima, repeats, lowest energy and
+  spread;
+* `structures.csv`: one row per structure, with the three numbers of its comparison.
+
+Run `collect` on a campaign first: one without tables is left out, and the record says so when
+relaxations finished after the last collect.
+
+In this version the record only reports. `generate` does not consult it yet, so a campaign built
+with `--on` can still build a pattern that another campaign has already computed. Before building
+a new round, look in `patterns.csv` for what is already known.
+
+#### Counts, starts and sources
+
+For each group the record counts the patterns three ways:
+
+* **attempted**: built with a start of their own;
+* **observed**: holding at least one structure;
+* **observed only**: holding structures although no start was built as them, because starts
+  built as other patterns relaxed into them.
+
+A statement such as "every surface near the stable one was computed" rests on these counts, not
+on the number of starts.
+
+Each structure also names what its start was built from (its parent: the slab file, or a relaxed
+surface of another campaign) and the kind of start. `start_families` in `patterns.csv` counts the
+different ones among a pattern's structures. Several structures built from one parent in one way
+are not independent samples of the pattern.
+
+`--only DIR` (repeat it for several) reads the campaigns named and no other. `record.json` lists
+every campaign it read with the sha256 of the files it read from it, so a later reader can tell
+whether a campaign has changed since.
+
+#### One diagram from all the campaigns
+
+With a potential window, the record also draws the surface Pourbaix diagram of each group from
+all its campaigns and lists the candidates in the window, as `pourbaix --window` does for one
+campaign:
+
+```bash
+mechanet record --window 1.0:1.8 --scale RHE
+```
+
+Each pattern takes the energy of its lowest structure in any campaign of the group. The level is
+that of `pourbaix --screening`: the relaxed energy (02_final E0) plus the tabulated ZPE − TS. From
+one campaign alone, the record gives the stable surfaces and the candidates that
+`pourbaix --screening` gives for that campaign. There is one exception. A campaign built on a
+relaxed surface can keep a pattern and its shifted copy apart, when that surface differs between
+the sites they occupy. The record still counts them as one pattern, with the energy of the lower.
+
+It draws the diagram twice:
+
+* from the structures `collect` accepts, the ones `pourbaix` uses;
+* with the held structures as well, those that relaxed into a pattern their campaign does not
+  list. A held structure whose reading rests on one number (a distance between the two limits of
+  a bond, a molecule that nearly counts as free) is left out of both.
+
+A held structure counts once someone has decided on it (`review --discover`). Until then the
+record shows both diagrams and says what the held structures change. Each candidate names the
+structure that gives its energy, and says when that structure is a held one.
+
+The record marks every pattern that lies outside the site states the coverage campaigns of the
+group declare (`scope.coverage.states`), such as water on a metal when the coverage lists only O
+and OH. Such a pattern competes in the diagram, but the coverage did not set out to compute it:
+build around it only after a decision.
+
+The other settings are those of `pourbaix`: `--margin`, `--window-pH`, `--potential` and
+`--references`. The temperature, the pH, the water pressure and the tabulated corrections are
+those of the group's first campaign; the record warns when another campaign of the group sets
+them otherwise. The candidates go to `record/candidates.csv`, one row per candidate and diagram.

@@ -1,11 +1,12 @@
-"""Draw the four schemes of docs/user-guide/surface-first.md.
+"""Draw the schemes of docs/user-guide/surface-first.md and docs/science/relaxed-structures.md.
 
     python docs/images/surface_first.py            # writes the SVG files next to this script
 
 * surface-carried.svg: how `mechanet init` reads adsorbates that a slab file carries;
 * surface-changed.svg: what happens to a start whose relaxed structure is another surface;
 * surface-orders.svg: how many placement orders there are, and how many are tried;
-* surface-resting.svg: the cycle of a site that rests in *OOH on the surface the diagram gives.
+* surface-resting.svg: the cycle of a site that rests in *OOH on the surface the diagram gives;
+* surface-minima.svg: a finished structure is a new pattern, a new minimum, or a repeat.
 """
 
 import sys
@@ -235,14 +236,41 @@ def resting():
     )
 
 
+def minima():
+    """A finished structure is filed: a new pattern, a new minimum of a known pattern, or a repeat."""
+    out = box(250, 22, 260, 56, ["A relaxation finishes", "its pattern is read from it"])
+    out += [arrow("M380 82V100")]
+    out += box(220, 104, 320, 56, ["Is the pattern known?", "in any campaign; shifted copies are one"])
+    out += [arrow("M380 164V182H150V200"), arrow("M380 164V182H560V200")]
+    out += box(40, 206, 220, 56, ["No: a new pattern", "a new line in the diagram"], (GREEN[0], GREEN[1], INK))
+    out += box(420, 206, 280, 56, ["Yes: compare with its minima", "energy, atoms and local moments"])
+    out += [arrow("M560 266V282H465V296"), arrow("M560 266V282H655V296")]
+    out += box(375, 302, 180, 74, ["All three agree", "a repeat:", "nothing new"], (GRAY[0], GRAY[1], INK))
+    out += box(
+        565, 302, 180, 74, ["One differs", "a new minimum; the", "lowest gives the energy"], (BLUE[0], BLUE[1], INK)
+    )
+    return card(
+        398,
+        "How a finished structure is filed: a new pattern, a new minimum, or a repeat",
+        "A finished relaxation is first read for its pattern, which adsorbate sits on which site. If no "
+        "structure of that pattern is known, in any campaign, it is a new pattern. If the pattern is known, the "
+        "structure is compared with the minima of that pattern: when energy, atoms and local moments all agree "
+        "with one, it repeats that minimum and adds nothing new; when one of them differs, it is a new minimum "
+        "of the same pattern, and the lowest minimum gives the pattern its energy.",
+        out,
+    )
+
+
 FIGURES = {
     "surface-carried.svg": carried,
     "surface-changed.svg": changed,
     "surface-orders.svg": orders,
     "surface-resting.svg": resting,
+    "surface-minima.svg": minima,
 }
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
     for name, draw in FIGURES.items():
-        (folder / name).write_text(draw(), encoding="utf-8")
+        # "\n" on every system, as the files in the repository have
+        (folder / name).write_text(draw(), encoding="utf-8", newline="\n")
