@@ -274,6 +274,8 @@ What the campaign contains:
   report, `seeded_from` in state.json). If the atoms cannot be renamed, the note says why and
   the surface falls back to its own calculation, or to the slab with every adsorbate placed
   anew.
+* **Every other intermediate is represented the same way, from the whole project.** See
+  [what a mechanism campaign takes over](#what-a-mechanism-campaign-takes-over).
 
 Symmetry follows the surface: of the lattice translations of the slab, only those that map
 the surface onto itself merge intermediates. A surface with OH on every second site has
@@ -416,40 +418,6 @@ Run `collect` on a campaign first. A campaign without tables counts with its sta
 running, but its structures are not read; the record also says when relaxations finished after
 the last collect.
 
-### Rounds: a new campaign each
-
-A coverage is often computed in rounds: a first pass, then more states or sites, or the states
-around a surface the first pass brought out. Each round is a campaign of its own, and no campaign
-is changed once it is built. Before a coverage campaign is built, `generate` asks the record of
-the project:
-
-* **A surface that another campaign has started or computed is left out.** That holds whether
-  the campaign holds a structure of it (built as it, arrived from another start, or held), has a
-  start of it that is still running, or saw every start of it relax into another surface. It
-  also holds under any name: a copy shifted by a lattice translation of the slab is the same
-  surface.
-* **Only comparable campaigns count**: the same slab, sites and DFT inputs, as in the record. A
-  campaign built with another INCAR is named, and its surfaces are built again.
-* **A surface left out stays in the network**, marked `known_elsewhere` with where its structure
-  lies, and gets no start. The slab as given is left out too once another campaign has it.
-* **When nothing new is left, `generate` refuses** instead of writing an empty campaign.
-
-```bash
-mechanet generate --coverage --count          # how many surfaces are known, how many new
-mechanet generate --coverage --out round2     # builds only the new ones
-mechanet generate --coverage --on ID          # the states around a surface, new ones only
-```
-
-`--build-known` builds every surface again, as before.
-
-A round alone holds only its new surfaces, so its own `pourbaix` would leave the others out, and
-it says so. Draw the diagram of all the rounds with `mechanet record --window LO:HI`. Collect each
-round as it finishes: the record reads the campaigns where they are, and a round copies nothing
-from the others.
-
-So far only coverage campaigns ask the record. A campaign for a mechanism (`generate --on ID`
-without `--coverage`) still takes what it reuses from the one campaign of `--from`.
-
 #### Counts, starts and sources
 
 For each group the record counts the patterns three ways:
@@ -508,3 +476,57 @@ The other settings are those of `pourbaix`: `--margin`, `--window-pH`, `--potent
 `--references`. The temperature, the pH, the water pressure and the tabulated corrections are
 those of the group's first campaign; the record warns when another campaign of the group sets
 them otherwise. The candidates go to `record/candidates.csv`, one row per candidate and diagram.
+
+### Rounds: a new campaign each
+
+A coverage is often computed in rounds: a first pass, then more states or sites, or the states
+around a surface the first pass brought out. Each round is a campaign of its own, and no campaign
+is changed once it is built. Before a coverage campaign is built, `generate` asks the record of
+the project:
+
+* **A surface that another campaign has started or computed is left out.** That holds whether
+  the campaign holds a structure of it (built as it, arrived from another start, or held), has a
+  start of it that is still running, or saw every start of it relax into another surface. It
+  also holds under any name: a copy shifted by a lattice translation of the slab is the same
+  surface.
+* **Only comparable campaigns count**: the same slab, sites and DFT inputs, as in the record. A
+  campaign built with another INCAR is named, and its surfaces are built again.
+* **A surface left out stays in the network**, marked `known_elsewhere` with where its structure
+  lies, and gets no start. The slab as given is left out too once another campaign has it.
+* **When nothing new is left, `generate` refuses** instead of writing an empty campaign.
+
+```bash
+mechanet generate --coverage --count          # how many surfaces are known, how many new
+mechanet generate --coverage --out round2     # builds only the new ones
+mechanet generate --coverage --on ID          # the states around a surface, new ones only
+```
+
+`--build-known` builds every surface again, as before.
+
+A round alone holds only its new surfaces, so its own `pourbaix` would leave the others out, and
+it says so. Draw the diagram of all the rounds with `mechanet record --window LO:HI`. Collect each
+round as it finishes: the record reads the campaigns where they are, and a round copies nothing
+from the others.
+
+### What a mechanism campaign takes over
+
+A campaign for a mechanism (`generate`, or `generate --on ID` without `--coverage`) needs every
+intermediate of its cycles in itself, so it does not leave a known one out. It takes over what
+the comparable campaigns of the project computed, for each intermediate in turn:
+
+1. **A lower structure found in another start.** One relaxed from a start built as another
+   intermediate (or held there, unless its reading rests on one number) may lie lower than every
+   calculation of the intermediate itself, by more than 5 meV. Then the intermediate gets one
+   start at the positions of that structure, its atoms renamed as for the surface, and is
+   relaxed again here, which takes a few steps. Its own calculations stay where they are.
+2. **Otherwise, its own calculations are copied**, from whichever campaign holds them, each once.
+   The copy of `--from` comes first, as before.
+3. **What no campaign has gets fresh starts.**
+
+`generate` says how many intermediates start from a structure found elsewhere. The build report
+lists them with both energies, together with the calculations left behind
+(`taken_over.started_from_found`, `taken_over.not_copied`). Only campaigns that have been
+collected are read; collect them before you build. A structure that cannot be renamed is listed
+with the reason (`taken_over.not_renamed`), and the intermediate falls back to steps 2 and 3. A
+structure that only exists as a shifted copy, on other sites, is not taken over yet.
+`--build-known` takes over nothing but the copies of `--from`, as before; so does `--from none`.

@@ -887,6 +887,43 @@ class FoundSurfaceTests(unittest.TestCase):
         origin = read_json(campaign / "states" / start_id / "state.json")["seeded_from"]
         self.assertEqual((origin["state_id"], origin["built_for_node_id"]), (self.hop_state, self.oxo_id))
 
+    def test_an_intermediate_starts_from_a_lower_structure_another_start_relaxed_into(self):
+        """docs/planned.md, copied-intermediates: the adsorbate evolution on the slab passes through OH
+        on the metal, whose lowest structure is the hop, 0.1 eV below its own calculations. That
+        intermediate gets one start at the positions of the hop and is relaxed again; its own
+        calculations stay in the coverage campaign."""
+        out_dir = self.tmp / "aem_on_the_slab"
+        code, out, err = run("generate", self.project, "--on", "slab", "--families", "aem", "--out", out_dir)
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 intermediate starts from a lower structure that a start built as another intermediate", out)
+        report = read_json(out_dir / "build_report.json")
+        (entry,) = report["taken_over"]["started_from_found"]
+        self.assertEqual((entry["node_id"], entry["structure"]), (self.hydroxo_id, f"coverage/{self.hop_state}"))
+        self.assertEqual(entry["own_state_id"], self.hydroxo_states[0])
+        self.assertAlmostEqual(entry["own_energy_eV"] - entry["energy_eV"], 0.1, places=4)
+        reason = (
+            f"a lower structure of this intermediate was found in coverage/{self.hop_state}: it starts from that one"
+        )
+        self.assertEqual(
+            report["taken_over"]["not_copied"],
+            [{"state_id": sid, "campaign": "coverage", "reason": reason} for sid in self.hydroxo_states],
+        )
+        node = next(n for n in read_json(out_dir / "network.json")["nodes"] if n["id"] == self.hydroxo_id)
+        (start_id,) = node["state_ids"]
+        self.assertFalse((out_dir / "states" / start_id / "02_final").exists())  # a start, not a copy
+        start = read_poscar(out_dir / "states" / start_id / "POSCAR")
+        self.assertLess(self.farthest(start, self.relaxed_atoms(self.hop_state)), 1e-6)
+        origin = read_json(out_dir / "states" / start_id / "state.json")["seeded_from"]
+        self.assertEqual((origin["state_id"], origin["built_for_node_id"]), (self.hop_state, self.oxo_id))
+        # --build-known builds it as before: its own calculations are copied from the coverage
+        again = self.tmp / "aem_on_the_slab_as_before"
+        code, out, err = run(
+            "generate", self.project, "--on", "slab", "--families", "aem", "--out", again, "--build-known"
+        )
+        self.assertEqual(code, 0, err)
+        node = next(n for n in read_json(again / "network.json")["nodes"] if n["id"] == self.hydroxo_id)
+        self.assertEqual(sorted(node["state_ids"]), self.hydroxo_states)
+
     def test_counting_reads_the_pattern_only(self):
         with patch("mechanet.surfaces.structures_of", side_effect=AssertionError("a count needs no structure")):
             found = coverage_count(self.project / "project.yaml", on=self.water_id)

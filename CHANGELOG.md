@@ -39,8 +39,16 @@
   surface stays in the network, marked `known_elsewhere`, with no start. `--count` says how many
   are known and how many are new; `generate` refuses when nothing new is left; `--build-known`
   builds everything as before. A round is a new campaign: the record joins them, and the
-  `pourbaix` of a round alone points to `mechanet record --window`. Campaigns for a mechanism do
-  not ask yet.
+  `pourbaix` of a round alone points to `mechanet record --window`.
+
+- **A campaign for a mechanism takes over what the project computed.** `generate` (and
+  `generate --on` without `--coverage`) represents each intermediate by the lowest structure the
+  comparable, collected campaigns of the project hold (`docs/planned.md`, copied-intermediates,
+  now from every campaign instead of the one of `--from`). A structure that a start built as
+  another intermediate relaxed into, lower than the intermediate's own calculations by more than
+  5 meV, gives it one start at its renamed positions. Otherwise its own calculations are copied
+  from whichever campaign holds them. The build report says what was taken over
+  (`taken_over`); `--build-known` takes over nothing but the copies of `--from`.
 
 - **The method card names the water pressure and the tabulated corrections (card schema 4).**
   `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`

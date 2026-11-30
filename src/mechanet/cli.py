@@ -423,8 +423,6 @@ def cmd_generate(args, registry):
             texts.append(text)
         return {"campaigns": reports}, "\n".join(texts)
     on = surfaces[0] if surfaces else None
-    if args.build_known and not args.coverage:
-        raise ValueError("--build-known goes with --coverage: only a coverage campaign leaves known surfaces out")
     known = sources = None
     if args.coverage:
         if not args.build_known:
@@ -476,9 +474,10 @@ def cmd_generate(args, registry):
                 if on_surface["relaxed_surface_state"]
                 else "the surface has no relaxed structure there yet, so new intermediates start from the slab"
             )
+            copied_from = ", ".join(on_surface.get("imported_from_campaigns") or []) or on_surface["source_campaign"]
             text.append(
                 f"  {on_surface['imported_states']} finished calculations of {on_surface['imported_nodes']} "
-                f"intermediates copied from {on_surface['source_campaign']}; {started}"
+                f"intermediates copied from {copied_from}; {started}"
             )
             not_copied = on_surface.get("not_copied") or []
             became_other = sum(1 for entry in not_copied if "relaxed_into" in entry)
@@ -488,14 +487,22 @@ def cmd_generate(args, registry):
                     "copied: the relaxed structure is no longer the intermediate it was built as "
                     "(build_report.json: surface.not_copied)"
                 )
-            higher = sum(1 for entry in not_copied if entry.get("reason", "").startswith("a lower structure"))
+            higher = sum(
+                1 for entry in not_copied if entry.get("reason", "").startswith("a lower structure of this surface")
+            )
+            # an intermediate that starts from a lower structure found elsewhere (said with taken_over)
+            elsewhere = sum(
+                1
+                for entry in not_copied
+                if entry.get("reason", "").startswith("a lower structure of this intermediate")
+            )
             if higher:
                 text.append(
                     f"  {higher} finished {_plural(higher, 'calculation', 'calculations')} of the surface itself "
                     f"{_plural(higher, 'was', 'were')} not copied: the structure it starts from here lies lower "
                     "(surface.not_copied)"
                 )
-            unfinished = len(not_copied) - became_other - higher
+            unfinished = len(not_copied) - became_other - higher - elsewhere
             if unfinished:
                 text.append(
                     f"  {unfinished} {_plural(unfinished, 'calculation that has', 'calculations that have')} not "
@@ -536,6 +543,34 @@ def cmd_generate(args, registry):
         )
     for name in known.get("sources", {}).get("not_collected") or ():
         text.append(f"  {name} has not been collected: its starts count, run `mechanet collect` on it")
+    taken = report.get("taken_over") or {}
+    if taken.get("copied_states") and not report.get("surface"):
+        text.append(
+            f"  {taken['copied_states']} finished calculations of {taken['copied_intermediates']} intermediates "
+            f"copied from {', '.join(taken['copied_from'])}"
+        )
+    found = taken.get("started_from_found") or []
+    if found:
+        text.append(
+            f"  {len(found)} {_plural(len(found), 'intermediate starts', 'intermediates start')} from a lower "
+            "structure that a start built as another intermediate relaxed into; "
+            f"{_plural(len(found), 'its own calculations stay', 'their own calculations stay')} where they are "
+            "(build_report.json: taken_over.started_from_found)"
+        )
+    for entry in taken.get("not_renamed") or ():
+        text.append(
+            f"  {entry['node_id']}: the lower structure {entry['structure']} could not be taken over "
+            f"({entry['reason']}); its own calculations are used"
+        )
+    for entry in taken.get("sources", {}).get("not_comparable") or ():
+        text.append(
+            f"  not compared: {entry['campaign']} was built with another {', '.join(entry['differs'])}, so nothing "
+            "of it is taken over"
+        )
+    for name in taken.get("sources", {}).get("not_collected") or ():
+        text.append(
+            f"  {name} has not been collected: nothing of it is taken over until `mechanet collect` has read it"
+        )
     text += [f"  {k.replace('_', ' ')}: {report[k]}" for k in keys]
     text += _unused_translation_lines(report)
     text += _start_lines(report)
@@ -1788,8 +1823,10 @@ def build_parser(registry):
     p.add_argument(
         "--build-known",
         action="store_true",
-        help="With --coverage: also build the surfaces that another campaign of the project has started or "
-        "computed (by default they are left out; `mechanet record` shows them)",
+        help="Build as before the project was asked: with --coverage also the surfaces another campaign of the "
+        "project has started or computed (left out by default); without it, take over nothing of the other "
+        "campaigns but what --from copies (by default an intermediate they computed is copied, or started "
+        "from a lower structure another start relaxed into)",
     )
     p.add_argument(
         "--on",

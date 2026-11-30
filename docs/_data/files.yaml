@@ -113,7 +113,7 @@ groups:
       - path: "campaign/build_report.json"
         written_by: "mechanet generate"
         when: "At generate."
-        holds: "The counts of the build (intermediates, steps, cycles, starts), symmetry, kinds of start, placements built and rejected, hashes of the inputs and limitations; for a campaign on a surface, what was copied and what started anew; for a coverage campaign, the surfaces left out because another campaign of the project has them (known_elsewhere)."
+        holds: "The counts of the build (intermediates, steps, cycles, starts), symmetry, kinds of start, placements built and rejected, hashes of the inputs and limitations; for a campaign on a surface, what was copied and what started anew; for a coverage campaign, the surfaces left out because another campaign of the project has them (known_elsewhere); for a campaign for a mechanism, what it took over from the other campaigns (taken_over: copies, starts from a lower structure found elsewhere and the calculations left behind, structures that could not be renamed)."
         edit: no
       - path: "campaign/sites.json"
         written_by: "mechanet generate"

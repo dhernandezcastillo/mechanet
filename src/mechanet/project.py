@@ -826,7 +826,10 @@ def generate(
     A coverage campaign asks the project first: a surface that a comparable campaign of the
     project has started or computed is not built again (:func:`mechanet.record.known_patterns`;
     ``known`` and ``known_sources`` when the caller has them already, from :func:`known_surfaces`).
-    ``build_known`` builds them all, as before.
+    Any other campaign takes over what the comparable campaigns computed: an intermediate is
+    started from a lower structure another start relaxed into, or its calculations are copied
+    (:func:`mechanet.record.structures_by_key`). ``build_known`` does neither, as before; so does
+    ``source="none"``.
     """
     from .builder import build
 
@@ -853,7 +856,7 @@ def generate(
         surface, surface_notes = given_surface(config["slab"]["carried"]), []
         config["scope"]["surface"] = surface
     out = Path(out) if out else Path(project["_dir"]) / default_folder
-    sources = known_sources
+    sources, structures = known_sources, None
     if coverage and not build_known:
         if known is None:
             from .record import known_patterns
@@ -861,9 +864,18 @@ def generate(
             known, sources = known_patterns(project["_dir"], config, base_dir=project["_dir"], registry=registry)
     else:
         known = None
-    report = build(config, out, base_dir=project["_dir"], families=families, registry=registry, known=known)
+    from .surfaces import NO_SOURCE
+
+    if not coverage and not build_known and (source is None or str(source).lower() != NO_SOURCE):
+        from .record import structures_by_key
+
+        structures, sources = structures_by_key(project["_dir"], config, base_dir=project["_dir"], registry=registry)
+    report = build(
+        config, out, base_dir=project["_dir"], families=families, registry=registry, known=known, structures=structures
+    )
     if sources is not None:
-        report.setdefault("known_elsewhere", {"intermediates": 0})["sources"] = sources
+        section = "known_elsewhere" if coverage else "taken_over"
+        report.setdefault(section, {"intermediates": 0} if coverage else {})["sources"] = sources
     shutil.copy2(project["_path"], out / "project.snapshot.yaml")
     report["warnings"] = []
     notes = _rules_that_are_off(project)

@@ -34,9 +34,10 @@ from mechanet.fileio import file_hash, read_json, write_json
 from mechanet.plugins import default_registry
 from mechanet.pourbaix import _plane, node_label
 from mechanet.project import known_surfaces, load_project, resolve_config
+from mechanet import record as record_module
 from mechanet.record import _scenario, build_record, comparable_inputs, minima, write_record
 from mechanet.runner import run_state
-from mechanet.structure import Structure, read_poscar, write_poscar
+from mechanet.structure import Structure, minimum_image, read_poscar, write_poscar
 from mechanet.thermo import Conditions, reservoir_chemical_potentials
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -649,10 +650,129 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertFalse([w for w in result["warnings"] if "no realizable geometry" in w])
 
-    def test_build_known_goes_with_coverage(self):
-        code, _, err = run("generate", self.project, "--build-known")
-        self.assertEqual(code, 2)
-        self.assertIn("--build-known goes with --coverage", err)
+    # A campaign for a mechanism takes over what the project computed: an intermediate is copied, or
+    # started from a lower structure that a start built as another intermediate relaxed into.
+
+    @staticmethod
+    def farthest(start, relaxed):
+        """Largest distance from an atom of ``start`` to the nearest atom of its element in ``relaxed``."""
+        worst = 0.0
+        for symbol, position in zip(start.symbols, start.positions):
+            near = min(
+                float(np.linalg.norm(minimum_image(position - other, start.cell)))
+                for theirs, other in zip(relaxed.symbols, relaxed.positions)
+                if theirs == symbol
+            )
+            worst = max(worst, near)
+        return worst
+
+    def without_the_repeat(self):
+        """structures_by_key without the start of OH on the metal that ended in the hop's structure, its
+        only start: OH on the metal is then known from the hop alone, a start built as another."""
+        real = record_module.structures_by_key
+
+        def found(*args, **kwargs):
+            structures, sources = real(*args, **kwargs)
+            return {k: [e for e in v if e["state_id"] != self.repeat_state] for k, v in structures.items()}, sources
+
+        return patch("mechanet.record.structures_by_key", side_effect=found)
+
+    def copied_from(self, campaign, node):
+        return {
+            Path(read_json(campaign / "states" / sid / "imported.json")["campaign"]).name for sid in node["state_ids"]
+        }
+
+    def test_a_mechanism_campaign_takes_over_what_the_project_computed(self):
+        """The adsorbate evolution on the slab as given: OH and O on the metal and the slab are copied
+        from the coverage. OH on the metal has a start of its own that ended in the hop's structure, at
+        its energy: nothing lies lower elsewhere, so its own calculations are copied."""
+        project = self.project_copy("mechanism")
+        code, out, err = run("--json", "generate", project, "--out", project / "mech")
+        self.assertEqual(code, 0, err)
+        taken = json.loads(out)["taken_over"]
+        campaign = project / "mech"
+        nodes = self.nodes(campaign)
+        for occupancy in ((("m0038", "OH"),), (("m0038", "O"),), ()):
+            self.assertEqual(self.copied_from(campaign, nodes[occupancy]), {"coverage"}, occupancy)
+        self.assertIn(self.repeat_state, nodes[(("m0038", "OH"),)]["state_ids"])
+        self.assertEqual((taken["copied_from"], taken["started_from_found"]), (["coverage"], []))
+        self.assertEqual(taken["sources"]["comparable"], ["coverage", f"coverage_on_{self.hydroxo_id}"])
+        # the copies the campaign on the surface holds are not copied twice: they come from the coverage
+        copies = [
+            sid
+            for n in nodes.values()
+            for sid in n["state_ids"]
+            if (campaign / "states" / sid / "imported.json").is_file()
+        ]
+        self.assertEqual(len(copies), len(set(copies)))
+        # what no campaign has is built afresh
+        fresh = [n for n in nodes.values() if n["state_ids"] and not n.get("imported_from")]
+        self.assertTrue(fresh)
+        self.assertFalse(
+            any((campaign / "states" / sid / "imported.json").exists() for n in fresh for sid in n["state_ids"])
+        )
+
+    def test_a_lower_structure_found_elsewhere_gives_the_start(self):
+        project = self.project_copy("mechanism_found")
+        with self.without_the_repeat():
+            code, out, err = run("--json", "generate", project, "--out", project / "mech")
+        self.assertEqual(code, 0, err)
+        taken = json.loads(out)["taken_over"]
+        campaign = project / "mech"
+        hydroxo = self.nodes(campaign)[(("m0038", "OH"),)]
+        (start_id,) = hydroxo["state_ids"]
+        state = campaign / "states" / start_id
+        meta = read_json(state / "state.json")
+        self.assertEqual(meta["seeded_from"]["state_id"], self.hop_state)
+        self.assertTrue(meta["seeded_from"]["structure"].startswith("a lower structure of this intermediate"))
+        self.assertFalse((state / "02_final").exists())  # a start, relaxed again here
+        self.assertFalse((state / "imported.json").exists())
+        hop = read_poscar(project / "coverage" / "states" / self.hop_state / "02_final" / "CONTCAR")
+        self.assertLess(self.farthest(read_poscar(state / "POSCAR"), hop), 1e-6)  # atom for atom
+        (entry,) = taken["started_from_found"]
+        self.assertEqual((entry["node_id"], entry["structure"]), (hydroxo["id"], f"coverage/{self.hop_state}"))
+        self.assertEqual((entry["start"], entry["own_state_id"], entry["own_energy_eV"]), (start_id, None, None))
+        self.assertEqual(taken["not_copied"], [])  # no calculation of its own to leave behind
+        # the text says it
+        other = self.project_copy("mechanism_found_text")
+        with self.without_the_repeat():
+            code, text, err = run("generate", other, "--out", other / "mech")
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 intermediate starts from a lower structure that a start built as another intermediate", text)
+
+    def test_a_lower_structure_that_cannot_be_renamed_is_not_taken(self):
+        project = self.project_copy("mechanism_not_renamed")
+        with (
+            self.without_the_repeat(),
+            patch("mechanet.surfaces.found_positions", side_effect=ValueError("the atoms on m0038 do not match")),
+        ):
+            code, out, err = run("--json", "generate", project, "--out", project / "mech")
+        self.assertEqual(code, 0, err)
+        taken = json.loads(out)["taken_over"]
+        hydroxo = self.nodes(project / "mech")[(("m0038", "OH"),)]
+        # nothing of its own to copy either: it gets fresh starts, as without the project
+        self.assertTrue(hydroxo["state_ids"])
+        for sid in hydroxo["state_ids"]:
+            self.assertFalse((project / "mech" / "states" / sid / "imported.json").exists())
+            self.assertNotIn("seeded_from", read_json(project / "mech" / "states" / sid / "state.json"))
+        (entry,) = taken["not_renamed"]
+        self.assertEqual(
+            entry,
+            {
+                "node_id": hydroxo["id"],
+                "structure": f"coverage/{self.hop_state}",
+                "reason": "the atoms on m0038 do not match",
+            },
+        )
+
+    def test_build_known_takes_over_nothing(self):
+        project = self.project_copy("mechanism_as_before")
+        code, out, err = run("--json", "generate", project, "--out", project / "mech", "--build-known")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("taken_over", json.loads(out))
+        campaign = project / "mech"
+        self.assertFalse(list(campaign.glob("states/*/imported.json")))
+        self.assertTrue(all(n["state_ids"] for n in self.nodes(campaign).values()))
 
 
 class ScenarioTests(unittest.TestCase):

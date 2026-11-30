@@ -39,7 +39,9 @@ such: they compete in the diagram, and a search does not expand around them with
 
 Before a coverage campaign is built, `mechanet generate` asks the record (:func:`known_patterns`):
 a pattern that a comparable campaign of the project has started, or holds a structure of, is not
-built again, under none of the names its shifted copies have.
+built again, under none of the names its shifted copies have. A campaign for a mechanism takes
+over what is computed instead (:func:`structures_by_key`): an intermediate is copied, or started
+from the lower structure another start relaxed into.
 """
 
 from __future__ import annotations
@@ -172,6 +174,59 @@ def _differences(first, second):
     return out + [what for what in ("sites", "incar_overrides") if first[what] != second[what]]
 
 
+def comparable_campaigns(project_dir, config, base_dir=".", registry=None):
+    """The campaigns of a project whose energies compare with those of the campaign ``config``
+    would build (the same :func:`comparable_inputs`): (campaigns, sources), ``sources`` naming
+    them, those that were not comparable with what differs, and (filled in by the callers) those
+    not collected."""
+    mine = inputs_of_config(config, base_dir, registry)
+    comparable, other = [], []
+    for campaign in project_campaigns(project_dir):
+        try:
+            theirs = comparable_inputs(campaign)
+        except (OSError, KeyError, ValueError):
+            continue
+        if _key_text(theirs) == _key_text(mine):
+            comparable.append(campaign)
+        else:
+            other.append({"campaign": campaign.name, "differs": _differences(mine, theirs)})
+    return comparable, {"comparable": [c.name for c in comparable], "not_comparable": other, "not_collected": []}
+
+
+def structures_by_key(project_dir, config, base_dir=".", registry=None):
+    """Every finished structure of the comparable campaigns of a project, under the pattern it
+    shows on the sites it occupies (its node key, not that of a shifted copy), lowest first:
+    ({node key: [structures]}, sources). For a build that takes over what is computed.
+
+    Each structure is a filed entry of :func:`campaign_structures` (campaign and state, how it got
+    there, whether collect accepts it, its energy, the node it was built as, and the names of its
+    atoms as read where atoms changed places). A copy of a calculation of another comparable
+    campaign is left out: it is taken from where it was computed. A campaign not collected yet
+    adds nothing (``sources["not_collected"]``).
+    """
+    from .builder import Builder
+
+    comparable, sources = comparable_campaigns(project_dir, config, base_dir, registry)
+    paths = {c.resolve() for c in comparable}
+    names = {c.name for c in comparable}
+    out = {}
+    for campaign in comparable:
+        if not (campaign / "analysis" / "states.json").is_file():
+            sources["not_collected"].append(campaign.name)
+            continue
+        native = {str(s["id"]): str(s["native"]) for s in read_json(campaign / "sites.json")["sites"]}
+        filed, _, _ = campaign_structures(campaign, native)
+        for entry in filed:
+            origin = entry.pop("origin")
+            if origin and origin[0] and (Path(origin[0]).resolve() in paths or Path(origin[0]).name in names):
+                continue
+            key = Builder._node_key(entry["changes"], tuple(entry["coupling"]) if entry["coupling"] else None)
+            out.setdefault(key, []).append(entry)
+    for entries in out.values():
+        entries.sort(key=lambda e: (e["energy_eV"], e["campaign"], e["state_id"]))
+    return out, sources
+
+
 # How the record knows a pattern a build would make, in the words of the build report.
 KNOWN = {
     "observed": "holds a finished structure",
@@ -190,18 +245,7 @@ def known_patterns(project_dir, config, base_dir=".", registry=None):
     (:data:`KNOWN`), where its lowest structure lies, and its sites. ``sources`` names the
     campaigns read, those that were not comparable (with what differs) and those not collected.
     """
-    mine = inputs_of_config(config, base_dir, registry)
-    comparable, other = [], []
-    for campaign in project_campaigns(project_dir):
-        try:
-            theirs = comparable_inputs(campaign)
-        except (OSError, KeyError, ValueError):
-            continue
-        if _key_text(theirs) == _key_text(mine):
-            comparable.append(campaign)
-        else:
-            other.append({"campaign": campaign.name, "differs": _differences(mine, theirs)})
-    sources = {"comparable": [c.name for c in comparable], "not_comparable": other, "not_collected": []}
+    comparable, sources = comparable_campaigns(project_dir, config, base_dir, registry)
     if not comparable:
         return {}, sources
     record = build_record(only=comparable)
@@ -449,6 +493,12 @@ def campaign_structures(campaign, native):
             coupling = node.get("coupling")
         moments = ((row.get("stages") or {}).get(STAGE_FINAL) or {}).get("magmoms")
         parent, kind = _start_of(campaign, sid)
+        atom_names = None
+        if micro.get("read_by_position"):
+            # atoms changed places: the names of its atoms as its sites were read
+            from .topology import names_as_read
+
+            atom_names = names_as_read(read_json(campaign / "states" / sid / "state.json")["atom_ids"], micro)
         filed.append(
             {
                 "campaign": campaign.name,
@@ -468,6 +518,7 @@ def campaign_structures(campaign, native):
                 # collect wrote a note where the reading rests on one number (a distance between the
                 # two limits of its bond, a molecule that nearly counts as free)
                 "reading_note": bool(row.get("reading_notes")),
+                "atom_names": atom_names,
                 "origin": _origin(campaign, sid),
             }
         )
