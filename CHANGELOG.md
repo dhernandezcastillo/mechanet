@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The method card names the water pressure and the tabulated corrections (card schema 4).**
+  `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`
+  are in its `thermodynamics` block, so a change of either after the first submission shows. A
+  card frozen by an older MechaNet is compared without them, with a note.
+
 ## 0.2.0a1 (2026-11-28)
 
 The first public release of MechaNet, as an alpha: the workflow is complete, documented and

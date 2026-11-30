@@ -48,6 +48,14 @@ It is read from `network.json`, the record of that build, so the key in a projec
 gives no moments atom by atom is not named. The block also names `merge_sites_within_A` where
 `geometry.merge_sites_within_A` is set.
 
+The card's `thermodynamics` block (card schema 4) also names `water_equilibrium_pressure_bar`,
+the pressure of water vapour that stands for liquid water, and `electronic_mode_corrections`, the
+tabulated ZPE − TS per added atom of the screening level. Both have the values the analysis uses:
+the defaults (0.035 bar; 0.30 eV per H and 0.05 eV per O) where project.yaml sets none. A change
+of either after the first submission shows in the list. A card frozen by an older MechaNet
+(schema 1 to 3) has neither: its `thermodynamics` block is compared without them, and
+`frozen_card_note` says that such a change cannot be detected.
+
 `electronic_start` is one of the sections compared with the frozen card: a change of
 `vasp.restart`, of the factor, of the step limit of the first loop or of a map of starting
 moments after the first submission shows in the list, and so does, with `carry`, a change of
