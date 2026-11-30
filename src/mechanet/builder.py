@@ -215,12 +215,18 @@ def _two_site_event_orders(a, b):
 class Builder:
     """Network and starting-structure builder; it is also the context handed to families."""
 
-    def __init__(self, config, output, base_dir=".", registry=None, reuse_source=False):
+    def __init__(self, config, output, base_dir=".", registry=None, reuse_source=False, known=None):
         """``reuse_source``: read the source campaign of ``scope.surface`` (copy its finished
         calculations, start new intermediates from the relaxed surface). Only the build of a
         campaign does; a builder set up later from the campaign's config.json (to write one
-        more start, to count) must not depend on a folder that may be on another machine."""
+        more start, to count) must not depend on a folder that may be on another machine.
+
+        ``known``: {node key: what is known} of the patterns other campaigns of the project have
+        started or computed (:func:`mechanet.record.known_patterns`). Such an intermediate is
+        written to the network, marked ``known_elsewhere``, and gets no start."""
         self.config = config
+        self.known = dict(known or {})
+        self.skipped_known = []
         self.registry = registry or default_registry()
         self.out = Path(output).resolve()
         self.base_dir = Path(base_dir)
@@ -2498,6 +2504,13 @@ class Builder:
                 rep["families"].append(family)
             rep["source_ids"] = sorted(set(rep["source_ids"] + node["source_ids"]))
             return node_id
+        known = self.known.get(key)
+        if known is not None:
+            # Another campaign of the project has started or computed this pattern (or a shifted
+            # copy of it): it is not built again here. The record holds its structures.
+            node.update(known_elsewhere=known, geometry_status="known_elsewhere")
+            self.skipped_known.append(node_id)
+            return node_id
         if self.source is not None and self._import_states(node, key):
             node["geometry_status"] = "imported"
             return node_id
@@ -3199,6 +3212,12 @@ class Builder:
             names = self.registry.core_families(self.reaction.name)
         for family in self.registry.ordered_families(names):
             family.build(self)
+        if self.skipped_known and not any(node["state_ids"] for node in self.nodes.values()):
+            raise ValueError(
+                f"Every surface of this campaign ({len(self.skipped_known)}) has been started or computed in "
+                "another campaign of the project: nothing new to build. `mechanet record` lists what is known; "
+                "--build-known builds them again"
+            )
         for c in self.cycles:
             c["geometry_complete"] = all(self.realizable(self.edges[e]["from"]) for e in c["edge_ids"])
         self._annotate_cycle_symmetry()
@@ -3436,7 +3455,9 @@ class Builder:
                 ),
             },
             "nodes_without_viable_start": [
-                n["id"] for n in self.nodes.values() if not n["state_ids"] and not n.get("computed_by")
+                n["id"]
+                for n in self.nodes.values()
+                if not n["state_ids"] and not n.get("computed_by") and not n.get("known_elsewhere")
             ],
             **self._coupled_pairs_report(),  # only where a pair of sites is coupled
             "closest_nonbonded_contacts_over_all_starts_A": dict(sorted(contacts.items())),
@@ -3461,6 +3482,14 @@ class Builder:
                 "All graph edges remain proposed until endpoint and appropriate path validation.",
             ],
         }
+        if self.skipped_known:
+            how = [self.nodes[n]["known_elsewhere"]["how"] for n in self.skipped_known]
+            report["known_elsewhere"] = {
+                # the patterns other campaigns of the project started or computed: not built here
+                "intermediates": len(self.skipped_known),
+                **{key: how.count(key) for key in ("observed", "running", "elsewhere")},
+                "node_ids": list(self.skipped_known),
+            }
         if self.surface_node is not None:
             report["surface"] = {
                 **self._surface_record(),
@@ -3727,6 +3756,14 @@ class Builder:
             "source_campaign": str(self.source) if self.source else None,
         }
 
+    def write_seed(self, dest):
+        """Write the slab as the campaign keeps it (inputs/seed.vasp): the slab file with the fixed
+        atoms of the campaign."""
+        src = self.input_paths["seed"]
+        structure = read_structure(src)
+        structure.mobile = self.seed.mobile.copy()
+        write_poscar(dest, structure, comment=f"mechanet seed; original in inputs/original/{src.name}")
+
     def _copy_inputs(self):
         """Copy every input into <campaign>/inputs and point the campaign config at the copies."""
         names = {
@@ -3742,13 +3779,16 @@ class Builder:
             if key not in names or not src.is_file():
                 continue
             dest = self.out / "inputs" / names[key]
-            if key in ("seed", "frequency_mask"):
+            if key == "seed":
                 originals.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, originals / src.name)
-                structure = read_structure(src)
-                if key == "seed":
-                    structure.mobile = self.seed.mobile.copy()
-                write_poscar(dest, structure, comment=f"mechanet {key}; original in inputs/original/{src.name}")
+                self.write_seed(dest)
+            elif key == "frequency_mask":
+                originals.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, originals / src.name)
+                write_poscar(
+                    dest, read_structure(src), comment=f"mechanet {key}; original in inputs/original/{src.name}"
+                )
             else:
                 shutil.copy2(src, dest)
             hashes[key] = {
@@ -3787,12 +3827,13 @@ class Builder:
         return hashes
 
 
-def build(config, out_dir, base_dir=".", families=None, registry=None):
+def build(config, out_dir, base_dir=".", families=None, registry=None, known=None):
     """Build a fresh campaign; refuse to write into a non-empty directory.
 
     A build that stops partway (a mistake in a family, Ctrl+C) removes what it wrote, so that the
     folder is as it was before, missing or empty, and the next build can use it. Nothing else can
-    be in it: a folder that holds anything is refused before the build starts.
+    be in it: a folder that holds anything is refused before the build starts. ``known``: the
+    patterns other campaigns of the project have started or computed, left out (:class:`Builder`).
     """
     out = Path(out_dir)
     if out.exists() and any(out.iterdir()):
@@ -3805,7 +3846,7 @@ def build(config, out_dir, base_dir=".", families=None, registry=None):
         config = json.loads(json.dumps(config))
         config.setdefault("scope", {})["families"] = list(families)
     try:
-        return Builder(config, out, base_dir, registry, reuse_source=True).finish()
+        return Builder(config, out, base_dir, registry, reuse_source=True, known=known).finish()
     except BaseException:
         _remove_partial_build(out, existed)
         raise

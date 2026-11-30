@@ -13,7 +13,7 @@
   A calculation copied with `generate --from` counts once. Patterns whose every start relaxed into
   another, and patterns still waiting for a start, are listed. Campaigns built with other DFT
   inputs form groups of their own. The command writes `record/record.json`, `patterns.csv` and
-  `structures.csv` and changes no campaign. It does not yet change what `generate` builds.
+  `structures.csv` and changes no campaign. A campaign not collected yet counts with its starts.
 
   The record also:
   - counts the patterns attempted (built with a start), observed (holding a structure) and
@@ -31,6 +31,16 @@
   (`record/candidates.csv`). It draws it twice: from the structures `collect` accepts, and with
   the held structures as well (except those whose reading rests on one number), and says what
   they change. From one campaign alone it gives what `pourbaix --screening` gives for it.
+
+- **A coverage campaign asks the record before it is built (rounds).** `generate --coverage`
+  leaves out every surface that a comparable campaign of the project has already started or
+  computed, under any shifted name: one it holds a structure of (built as it, arrived from another
+  start, or held), one with a start still running, one whose every start relaxed elsewhere. Such a
+  surface stays in the network, marked `known_elsewhere`, with no start. `--count` says how many
+  are known and how many are new; `generate` refuses when nothing new is left; `--build-known`
+  builds everything as before. A round is a new campaign: the record joins them, and the
+  `pourbaix` of a round alone points to `mechanet record --window`. Campaigns for a mechanism do
+  not ask yet.
 
 - **The method card names the water pressure and the tabulated corrections (card schema 4).**
   `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`

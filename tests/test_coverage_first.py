@@ -213,7 +213,8 @@ class CoverageCommandTests(TempCase):
         self.assertTrue((project / "coverage" / "network.json").is_file())
         network = read_json(project / "coverage" / "network.json")
         self.assertEqual(network["families"], ["coverage"])
-        code, out, err = run("--json", "generate", project, "--coverage", "--out", self.root / "again")
+        # the same surfaces again (--build-known: they are all started in the first campaign)
+        code, out, err = run("--json", "generate", project, "--coverage", "--out", self.root / "again", "--build-known")
         self.assertEqual((code, err), (0, ""))  # JSON output: nothing but the report
 
 

@@ -33,7 +33,7 @@ from mechanet.cli import main
 from mechanet.fileio import file_hash, read_json, write_json
 from mechanet.plugins import default_registry
 from mechanet.pourbaix import _plane, node_label
-from mechanet.project import load_project, resolve_config
+from mechanet.project import known_surfaces, load_project, resolve_config
 from mechanet.record import _scenario, build_record, comparable_inputs, minima, write_record
 from mechanet.runner import run_state
 from mechanet.structure import Structure, read_poscar, write_poscar
@@ -313,8 +313,9 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
             if state.name not in done:
                 assert run_state(state, through="final", execute=True)["status"] == "complete", state.name
         assert run("collect", cls.coverage)[0] == 0
-        # a campaign on the surface with OH on the metal: it copies what the coverage finished
-        code, out, err = run("--json", "generate", project, "--coverage", "--on", cls.hydroxo_id)
+        # a campaign on the surface with OH on the metal, built as before the record was asked: it
+        # copies what the coverage finished
+        code, out, err = run("--json", "generate", project, "--coverage", "--on", cls.hydroxo_id, "--build-known")
         assert code == 0, out + err
         cls.on_surface = project / f"coverage_on_{cls.hydroxo_id}"
         assert run("collect", cls.on_surface)[0] == 0
@@ -423,12 +424,20 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
         after = {p: file_hash(p) for p in self.coverage.rglob("*") if p.is_file()}
         self.assertEqual(before, after)
 
-    def test_a_campaign_not_collected_is_left_out(self):
+    def test_a_campaign_not_collected_counts_with_its_starts(self):
         fresh = self.tmp / "fresh_project"
         shutil.copytree(self.project, fresh, ignore=shutil.ignore_patterns("analysis"))
         record = build_record(fresh)
-        self.assertTrue(record["left_out"])
-        self.assertIn("collect", record["left_out"][0]["reason"])
+        self.assertEqual(
+            sorted(record["not_collected"]),
+            sorted(["coverage", f"coverage_on_{self.hydroxo_id}", "coverage_other_incar"]),
+        )
+        self.assertEqual(record["left_out"], [])
+        group = next(g for g in record["groups"] if "coverage" in g["campaigns"])
+        # no structure is read, every start is waiting
+        self.assertEqual((group["n_structures"], group["patterns"]), (0, []))
+        self.assertEqual(group["counts"]["attempted"], group["counts"]["attempted_only_waiting"])
+        self.assertGreater(group["counts"]["attempted"], 0)
 
     def test_one_campaign_alone_draws_its_own_pourbaix(self):
         """The gate of the joint diagram: from the coverage campaign alone, the accepted structures
@@ -522,6 +531,128 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
         code, text, err = run("record", self.project, "--out", self.tmp / "domain")
         self.assertEqual(code, 0, err)
         self.assertIn("outside the site states its coverage campaigns declare: 1 observed pattern (m0038:H2O)", text)
+
+    # Rounds of the coverage. A round is a new campaign that asks the record first: a surface that a
+    # comparable campaign of the project has started or computed is not built again, under neither
+    # of its names (RuO2(110) has one lattice translation: a0016 -> a0019, m0038 -> m0046). Each
+    # test works on a copy of the project.
+
+    WITH_WATER = {"bridge": ["O", "OH"], "open_metal": ["empty", "OH", "O", "H2O"]}
+
+    def project_copy(self, name, states=None, sites=None):
+        """A copy of the project and its campaigns, with other states or sites of scope.coverage."""
+        copy = self.tmp / name
+        shutil.copytree(self.project, copy)
+        data = yaml.safe_load((copy / "project.yaml").read_text())
+        if states is not None:
+            data["scope"]["coverage"]["states"] = states
+        if sites is not None:
+            data["scope"]["coverage"]["sites"] = sites
+        (copy / "project.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
+        return copy
+
+    @staticmethod
+    def nodes(campaign):
+        """{changed sites: node} of the intermediates a campaign computes (no shifted copies)."""
+        network = read_json(Path(campaign) / "network.json")
+        return {tuple(sorted(n["occupancy"].items())): n for n in network["nodes"] if not n.get("computed_by")}
+
+    def test_a_round_builds_only_what_is_new(self):
+        """Water on the metal added to the states: of the eight surfaces, seven are known (water
+        itself from a held structure, two from starts that relaxed elsewhere or are still running)
+        and one is new."""
+        project = self.project_copy("round_new", states=self.WITH_WATER)
+        code, text, err = run("generate", project, "--coverage", "--count")
+        self.assertEqual(code, 0, err)
+        self.assertIn("7 already started or computed in other campaigns of the project, 1 new", text)
+        code, out, err = run("--json", "generate", project, "--coverage", "--out", project / "round2")
+        self.assertEqual(code, 0, err)
+        known = json.loads(out)["known_elsewhere"]
+        self.assertEqual((known["intermediates"], known["observed"], known["running"]), (7, 5, 2))
+        hydroxo = f"coverage_on_{self.hydroxo_id}"
+        self.assertEqual(known["sources"]["comparable"], ["coverage", hydroxo])
+        self.assertEqual(
+            known["sources"]["not_comparable"], [{"campaign": "coverage_other_incar", "differs": ["INCAR_final"]}]
+        )
+        nodes = self.nodes(project / "round2")
+        built = sorted(key for key, node in nodes.items() if node["state_ids"])
+        self.assertEqual(built, [(("a0016", "OH"), ("m0038", "H2O"))])
+        water = nodes[(("m0038", "H2O"),)]
+        self.assertEqual(
+            water["known_elsewhere"],
+            {"how": "observed", "sites": "m0038:H2O", "campaign": "coverage", "state_id": self.water_state},
+        )
+        self.assertFalse((project / "round2" / "states" / "ref").exists())  # the slab as given is known too
+        # the text says what was left out (in another copy: here the new surface has been started now)
+        other = self.project_copy("round_new_text", states=self.WITH_WATER)
+        code, text, err = run("generate", other, "--coverage", "--out", other / "round2")
+        self.assertEqual(code, 0, err)
+        self.assertIn("7 surfaces were left out: started or computed in another campaign of the project", text)
+        self.assertIn("not compared: coverage_other_incar was built with another INCAR_final", text)
+
+    def test_a_shifted_copy_of_a_known_surface_is_known(self):
+        project = self.project_copy("round_shifted", sites=["a0019", "m0046"])
+        code, text, err = run("generate", project, "--coverage", "--count")
+        self.assertEqual(code, 0, err)
+        self.assertIn("6 already started or computed in other campaigns of the project, 0 new", text)
+        code, _, err = run("generate", project, "--coverage", "--out", project / "shifted")
+        self.assertEqual(code, 2)
+        self.assertIn("nothing new to build", err)
+        self.assertFalse((project / "shifted").exists())  # nothing is left behind
+        # a known surface is known under both of its names
+        known, _ = known_surfaces(project)
+        self.assertIn(Builder._node_key({"m0038": "OH"}, None), known)
+        self.assertIn(Builder._node_key({"m0046": "OH"}, None), known)
+        self.assertIn(Builder._node_key({"m0046": "H2O"}, None), known)  # the held water, shifted
+        self.assertNotIn(Builder._node_key({"a0016": "OH", "m0038": "H2O"}, None), known)
+
+    def test_campaigns_with_other_dft_inputs_are_not_asked(self):
+        project = self.project_copy("round_other_incar")
+        with (project / "inputs" / "INCAR_final").open("a") as stream:
+            stream.write("NELM = 62\n")
+        code, out, err = run("--json", "generate", project, "--coverage", "--out", project / "other")
+        self.assertEqual(code, 0, err)
+        known = json.loads(out)["known_elsewhere"]
+        self.assertEqual((known["intermediates"], known["sources"]["comparable"]), (0, []))
+        self.assertEqual(
+            {entry["campaign"]: entry["differs"] for entry in known["sources"]["not_comparable"]},
+            {name: ["INCAR_final"] for name in ("coverage", f"coverage_on_{self.hydroxo_id}", "coverage_other_incar")},
+        )
+        self.assertTrue(all(node["state_ids"] for node in self.nodes(project / "other").values()))
+
+    def test_a_surface_started_in_one_round_is_not_built_in_the_next(self):
+        project = self.project_copy("two_rounds", states=self.WITH_WATER)
+        self.assertEqual(run("generate", project, "--coverage", "--out", project / "round2")[0], 0)
+        # round2 has not run, and has not been collected: its start of the new surface counts all the same
+        code, _, err = run("generate", project, "--coverage", "--out", project / "round3")
+        self.assertEqual(code, 2)
+        self.assertIn("nothing new to build", err)
+        record = build_record(project)
+        self.assertEqual(record["not_collected"], ["round2"])
+        group = next(g for g in record["groups"] if "round2" in g["campaigns"])
+        waiting = {tuple(sorted(w["occupancy"].items())): w for w in group["waiting"]}
+        new = (("a0016", "OH"), ("m0038", "H2O"))
+        self.assertEqual(waiting[new]["starts_built"], len(self.nodes(project / "round2")[new]["state_ids"]))
+        # --build-known builds every surface again, as before
+        code, out, err = run("--json", "generate", project, "--coverage", "--out", project / "round3", "--build-known")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("known_elsewhere", json.loads(out))
+        self.assertTrue(all(node["state_ids"] for node in self.nodes(project / "round3").values()))
+        # the diagram of a round alone would leave the known surfaces out: pourbaix says where to look
+        code, _, err = run("pourbaix", project / "round2", "--screening")
+        self.assertEqual(code, 2)
+        self.assertIn("mechanet record --window", err)
+        # and validate says nothing about the surfaces left out on purpose
+        code, out, err = run("--json", "validate", project / "round2")
+        self.assertEqual(code, 0, err)
+        result = json.loads(out)
+        self.assertTrue(result["valid"])
+        self.assertFalse([w for w in result["warnings"] if "no realizable geometry" in w])
+
+    def test_build_known_goes_with_coverage(self):
+        code, _, err = run("generate", self.project, "--build-known")
+        self.assertEqual(code, 2)
+        self.assertIn("--build-known goes with --coverage", err)
 
 
 class ScenarioTests(unittest.TestCase):

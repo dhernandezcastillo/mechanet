@@ -372,7 +372,8 @@ project.yaml are noticed when the copied calculations are prepared, and `prepare
 of around the slab: the combinations of `scope.coverage` are counted from the surface. With
 `max_changed_sites: 2` this probes, for example, OOH, OO and water next to a surface that a
 first pass with O and OH brought out, at a fraction of the cost of every combination. The
-campaign goes to `<project>/coverage_on_NAME`; surfaces the first pass has relaxed are copied.
+campaign goes to `<project>/coverage_on_NAME`. Surfaces that another campaign of the project has
+already started or computed are left out ([rounds](#rounds-a-new-campaign-each)).
 
 ### What a project has computed
 
@@ -411,12 +412,43 @@ writes three files into `<project>/record/`:
   spread;
 * `structures.csv`: one row per structure, with the three numbers of its comparison.
 
-Run `collect` on a campaign first: one without tables is left out, and the record says so when
-relaxations finished after the last collect.
+Run `collect` on a campaign first. A campaign without tables counts with its starts, as
+running, but its structures are not read; the record also says when relaxations finished after
+the last collect.
 
-In this version the record only reports. `generate` does not consult it yet, so a campaign built
-with `--on` can still build a pattern that another campaign has already computed. Before building
-a new round, look in `patterns.csv` for what is already known.
+### Rounds: a new campaign each
+
+A coverage is often computed in rounds: a first pass, then more states or sites, or the states
+around a surface the first pass brought out. Each round is a campaign of its own, and no campaign
+is changed once it is built. Before a coverage campaign is built, `generate` asks the record of
+the project:
+
+* **A surface that another campaign has started or computed is left out.** That holds whether
+  the campaign holds a structure of it (built as it, arrived from another start, or held), has a
+  start of it that is still running, or saw every start of it relax into another surface. It
+  also holds under any name: a copy shifted by a lattice translation of the slab is the same
+  surface.
+* **Only comparable campaigns count**: the same slab, sites and DFT inputs, as in the record. A
+  campaign built with another INCAR is named, and its surfaces are built again.
+* **A surface left out stays in the network**, marked `known_elsewhere` with where its structure
+  lies, and gets no start. The slab as given is left out too once another campaign has it.
+* **When nothing new is left, `generate` refuses** instead of writing an empty campaign.
+
+```bash
+mechanet generate --coverage --count          # how many surfaces are known, how many new
+mechanet generate --coverage --out round2     # builds only the new ones
+mechanet generate --coverage --on ID          # the states around a surface, new ones only
+```
+
+`--build-known` builds every surface again, as before.
+
+A round alone holds only its new surfaces, so its own `pourbaix` would leave the others out, and
+it says so. Draw the diagram of all the rounds with `mechanet record --window LO:HI`. Collect each
+round as it finishes: the record reads the campaigns where they are, and a round copies nothing
+from the others.
+
+So far only coverage campaigns ask the record. A campaign for a mechanism (`generate --on ID`
+without `--coverage`) still takes what it reuses from the one campaign of `--from`.
 
 #### Counts, starts and sources
 

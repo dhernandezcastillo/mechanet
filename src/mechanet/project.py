@@ -723,18 +723,29 @@ def _open_project(project_path):
     return project, config, default_registry(config["plugins"])
 
 
-def coverage_count(project_path=None, on=None, source=None):
+def known_surfaces(project_path=None):
+    """What the campaigns of a project have started or computed, for a coverage build to leave
+    out: ({node key: what is known}, sources), see :func:`mechanet.record.known_patterns`."""
+    from .record import known_patterns
+
+    project, config, registry = _open_project(project_path)
+    return known_patterns(project["_dir"], config, base_dir=project["_dir"], registry=registry)
+
+
+def coverage_count(project_path=None, on=None, source=None, known=None):
     """The surfaces the coverage scope of a project gives, counted without building them.
 
     ``surfaces`` is every combination of the states of ``scope.coverage`` (and the slab as
     given, or the surface ``on`` the campaign is built on), ``distinct`` those left once copies
     shifted by a lattice translation are merged; ``text`` says it in one line. See
-    :func:`mechanet.families.coverage.count`.
+    :func:`mechanet.families.coverage.count`. With ``known`` (:func:`known_surfaces`) also how
+    many of the distinct ones other campaigns of the project have started or computed
+    (``known``) and how many are new (``new``).
     """
     import tempfile
 
     from .builder import Builder
-    from .families.coverage import count
+    from .families.coverage import count, patterns
 
     project, config, registry = _open_project(project_path)
     if on is not None:
@@ -753,9 +764,18 @@ def coverage_count(project_path=None, on=None, source=None):
         builder = Builder(config, Path(scratch) / "count", base_dir=project["_dir"], registry=registry)
         found = count(builder)
         kinds = {aid: site["kind"] for aid, site in builder.sites.items()}
+        if known is not None:
+            keys = {builder.canonical_key(builder.on_surface(occupancy)) for occupancy, _ in patterns(builder)}
+            keys.add(builder.canonical_key(builder.on_surface({}), builder.base_coupling))
+            found["known"] = sum(1 for key in keys if key in known)
+            found["new"] = len(keys) - found["known"]
     found["text"] = _coverage_text(found, kinds)
     if config["scope"].get("surface"):
         found["text"] = found["text"].replace("coverage:", f"coverage around {config['scope']['surface']['name']}:", 1)
+    if found.get("known"):
+        found["text"] += (
+            f"; {found['known']} already started or computed in other campaigns of the project, {found['new']} new"
+        )
     return found
 
 
@@ -778,7 +798,17 @@ def _coverage_text(found, kinds):
     )
 
 
-def generate(project_path=None, out=None, families=None, coverage=False, on=None, source=None):
+def generate(
+    project_path=None,
+    out=None,
+    families=None,
+    coverage=False,
+    on=None,
+    source=None,
+    build_known=False,
+    known=None,
+    known_sources=None,
+):
     """Build the campaign of a project (default ``<project>/campaign``); returns the build report.
 
     Without ``project_path`` the project.yaml of the current directory or a parent is used.
@@ -792,6 +822,11 @@ def generate(project_path=None, out=None, families=None, coverage=False, on=None
     calculations ``source`` has finished for these intermediates are copied, and new ones
     start from the relaxed surface. The campaign goes to ``<project>/on_NAME``
     (``coverage_on_NAME`` with ``coverage``): one campaign per surface.
+
+    A coverage campaign asks the project first: a surface that a comparable campaign of the
+    project has started or computed is not built again (:func:`mechanet.record.known_patterns`;
+    ``known`` and ``known_sources`` when the caller has them already, from :func:`known_surfaces`).
+    ``build_known`` builds them all, as before.
     """
     from .builder import build
 
@@ -818,7 +853,17 @@ def generate(project_path=None, out=None, families=None, coverage=False, on=None
         surface, surface_notes = given_surface(config["slab"]["carried"]), []
         config["scope"]["surface"] = surface
     out = Path(out) if out else Path(project["_dir"]) / default_folder
-    report = build(config, out, base_dir=project["_dir"], families=families, registry=registry)
+    sources = known_sources
+    if coverage and not build_known:
+        if known is None:
+            from .record import known_patterns
+
+            known, sources = known_patterns(project["_dir"], config, base_dir=project["_dir"], registry=registry)
+    else:
+        known = None
+    report = build(config, out, base_dir=project["_dir"], families=families, registry=registry, known=known)
+    if sources is not None:
+        report.setdefault("known_elsewhere", {"intermediates": 0})["sources"] = sources
     shutil.copy2(project["_path"], out / "project.snapshot.yaml")
     report["warnings"] = []
     notes = _rules_that_are_off(project)
@@ -827,7 +872,7 @@ def generate(project_path=None, out=None, families=None, coverage=False, on=None
     if surface is not None:
         report["warnings"] += surface_notes
     if coverage:
-        report["coverage"] = coverage_count(project["_path"], on=on, source=source)
+        report["coverage"] = coverage_count(project["_path"], on=on, source=source, known=known)
         if report["coverage"]["distinct"] > MANY_SURFACES:
             report["warnings"].append(
                 f"{report['coverage']['distinct']} distinct surfaces, each one relaxation or more: fewer states, "

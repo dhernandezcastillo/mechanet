@@ -18,7 +18,8 @@ minimum. A calculation copied from another campaign (``imported.json``, written 
 ``generate --from``) is the same calculation and is filed once.
 
 The record reads what each campaign's last `mechanet collect` wrote (analysis/states.json) and
-its network.json, sites.json and state.json files; it changes no campaign. Energies are compared
+its network.json, sites.json and state.json files; it changes no campaign. A campaign that has not
+been collected yet counts with its starts (as running), not with structures. Energies are compared
 only between campaigns built from the same slab, sites and DFT inputs: each such set of campaigns
 is a group with a record of its own. Every source is listed with a fingerprint of the files read.
 
@@ -35,6 +36,10 @@ reading rests on one number). A held structure counts only once someone has deci
 then both diagrams are shown. Patterns outside the site states the project's coverage declares
 (the bare slab when an empty metal is not one of them, an intermediate with OOH) are marked as
 such: they compete in the diagram, and a search does not expand around them without a decision.
+
+Before a coverage campaign is built, `mechanet generate` asks the record (:func:`known_patterns`):
+a pattern that a comparable campaign of the project has started, or holds a structure of, is not
+built again, under none of the names its shifted copies have.
 """
 
 from __future__ import annotations
@@ -131,6 +136,98 @@ def comparable_inputs(campaign, config=None):
 
 def _key_text(inputs):
     return json.dumps(inputs, sort_keys=True, default=str)
+
+
+def inputs_of_config(config, base_dir=".", registry=None):
+    """:func:`comparable_inputs` of the campaign a config would build, before it is built: the
+    slab as the build writes it (inputs/seed.vasp, with its fixed atoms), the INCAR and KPOINTS
+    files, the sites and the INCAR tags of project.yaml."""
+    from .builder import Builder
+    from .vasp import STAGE_FINAL, STAGE_LOOSE
+
+    config = deepcopy(config)
+    (config.get("scope") or {}).pop("surface", None)
+    with tempfile.TemporaryDirectory() as scratch:
+        builder = Builder(config, Path(scratch) / "build", base_dir=base_dir, registry=registry)
+        seed = Path(scratch) / "seed.vasp"
+        builder.write_seed(seed)
+        files = {"seed.vasp": _text_hash(seed, skip_first=True)}
+        for name, key in (("INCAR_loose", "incar_loose"), ("INCAR_final", "incar_final"), ("KPOINTS", "kpoints")):
+            path = builder.input_paths.get(key)
+            files[name] = _text_hash(path) if path is not None and path.is_file() else None
+        sites = sorted((str(aid), str(site["kind"]), str(site["native"])) for aid, site in builder.sites.items())
+    vasp = config.get("vasp") or {}
+    stage = vasp.get("stage_overrides") or {}
+    overrides = {
+        "common": vasp.get("common_overrides") or {},
+        STAGE_LOOSE: stage.get(STAGE_LOOSE) or {},
+        STAGE_FINAL: stage.get(STAGE_FINAL) or {},
+    }
+    return {"files": files, "sites": sites, "incar_overrides": overrides}
+
+
+def _differences(first, second):
+    """What two :func:`comparable_inputs` differ in, in words."""
+    out = [name for name in _INPUT_FILES if first["files"].get(name) != second["files"].get(name)]
+    return out + [what for what in ("sites", "incar_overrides") if first[what] != second[what]]
+
+
+# How the record knows a pattern a build would make, in the words of the build report.
+KNOWN = {
+    "observed": "holds a finished structure",
+    "running": "has a start that has not finished",
+    "elsewhere": "every start relaxed into another pattern",
+}
+
+
+def known_patterns(project_dir, config, base_dir=".", registry=None):
+    """What the campaigns of a project that are comparable with ``config`` have started or
+    computed, for a build to leave out: ({node key: what is known}, sources).
+
+    Every pattern such a campaign holds a structure of (built as it, arrived, held or decided),
+    or has built a start of (finished or not), is known, under the key of each of its shifted
+    copies, so that a build finds it whatever name its copy has. The entry says how it is known
+    (:data:`KNOWN`), where its lowest structure lies, and its sites. ``sources`` names the
+    campaigns read, those that were not comparable (with what differs) and those not collected.
+    """
+    mine = inputs_of_config(config, base_dir, registry)
+    comparable, other = [], []
+    for campaign in project_campaigns(project_dir):
+        try:
+            theirs = comparable_inputs(campaign)
+        except (OSError, KeyError, ValueError):
+            continue
+        if _key_text(theirs) == _key_text(mine):
+            comparable.append(campaign)
+        else:
+            other.append({"campaign": campaign.name, "differs": _differences(mine, theirs)})
+    sources = {"comparable": [c.name for c in comparable], "not_comparable": other, "not_collected": []}
+    if not comparable:
+        return {}, sources
+    record = build_record(only=comparable)
+    sources["not_collected"] = list(record["not_collected"])
+    patterns = _Patterns(comparable[0])
+    site_maps = [tr["site_map"] for tr in patterns.builder.translations]
+    known = {}
+
+    def add(entry, how, structure=None):
+        changes, coupling = entry["occupancy"], entry["coupling"]
+        info = {"how": how, "sites": entry["sites"]}
+        if structure is not None:
+            info.update(campaign=structure["campaign"], state_id=structure["state_id"])
+        for site_map in [None, *site_maps]:
+            image = changes if site_map is None else {site_map[site]: state for site, state in changes.items()}
+            pair = coupling if site_map is None or not coupling else [site_map[site] for site in coupling]
+            known.setdefault(patterns.builder._node_key(image, tuple(pair) if pair else None), info)
+
+    for group in record["groups"]:
+        for p in group["patterns"]:
+            add(p, "observed", p["lowest"])
+        for entry in group["waiting"]:
+            add(entry, "running")
+        for entry in group["visited_without_structure"]:
+            add(entry, "elsewhere")
+    return known, sources
 
 
 def fingerprint(campaign):
@@ -290,7 +387,9 @@ def campaign_structures(campaign, native):
     from .vasp import STAGE_FINAL
 
     campaign = Path(campaign)
-    rows = read_json(campaign / "analysis" / "states.json")["states"]
+    tables = campaign / "analysis" / "states.json"
+    # not collected yet: every start counts, as not finished; no structure is known
+    rows = read_json(tables)["states"] if tables.is_file() else []
     nodes = {node["id"]: node for node in read_json(campaign / "network.json")["nodes"]}
     finished = {row["state_id"] for row in rows if row.get("energy_final_e0_eV") is not None}
     starts = []
@@ -482,7 +581,7 @@ def _group_record(campaigns, limits, diagram=None):
         filed += mine
         not_filed += rejected
         starts += built
-        newer = _stale(campaign, tables)
+        newer = _stale(campaign, tables) if tables.is_file() else 0
         if newer:
             notes.append(
                 f"{Path(campaign).name}: {newer} relaxation(s) finished after its last collect; run "
@@ -1093,12 +1192,15 @@ def build_record(
             "references": references,
             "potential_range": potential_range,
         }
-    left_out, groups = [], {}
+    left_out, not_collected, groups = [], [], {}
     for folder in folders:
-        if not (folder / "analysis" / "states.json").is_file():
-            left_out.append({"campaign": folder.name, "reason": "no tables yet: run `mechanet collect` on it"})
+        try:
+            inputs = comparable_inputs(folder)
+        except (OSError, KeyError, ValueError) as error:
+            left_out.append({"campaign": folder.name, "reason": f"cannot be read: {error}"})
             continue
-        inputs = comparable_inputs(folder)
+        if not (folder / "analysis" / "states.json").is_file():
+            not_collected.append(folder.name)
         groups.setdefault(_key_text(inputs), {"inputs": inputs, "campaigns": []})["campaigns"].append(folder)
     limits = limits_of(read_json(folders[0] / "config.json"))
     records = []
@@ -1119,6 +1221,9 @@ def build_record(
         "selection": selection,
         "limits": limits,
         "groups": records,
+        # campaigns without the tables of a collect: their starts count (as not finished), their
+        # structures are not read
+        "not_collected": not_collected,
         "left_out": left_out,
         "note": (
             "Every finished relaxation filed once: under the pattern of the sites it relaxed into (a pattern and "
@@ -1387,6 +1492,11 @@ def record_text(record, files=()):
     )
     for entry in record["left_out"]:
         lines.append(f"  left out: {entry['campaign']} ({entry['reason']})")
+    for name in record.get("not_collected") or ():
+        lines.append(
+            f"  not collected yet: {name} (its starts count as running, its structures are not read: run "
+            "`mechanet collect` on it)"
+        )
     several = len(record["groups"]) > 1
     for number, group in enumerate(record["groups"], start=1):
         lines.append("")

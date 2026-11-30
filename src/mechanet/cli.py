@@ -405,7 +405,7 @@ def _pair_lines(report):
 
 
 def cmd_generate(args, registry):
-    from .project import coverage_count, generate
+    from .project import coverage_count, generate, known_surfaces
 
     if args.count and not args.coverage:
         raise ValueError("--count goes with --coverage: it counts the surfaces of the coverage campaign")
@@ -423,8 +423,13 @@ def cmd_generate(args, registry):
             texts.append(text)
         return {"campaigns": reports}, "\n".join(texts)
     on = surfaces[0] if surfaces else None
+    if args.build_known and not args.coverage:
+        raise ValueError("--build-known goes with --coverage: only a coverage campaign leaves known surfaces out")
+    known = sources = None
     if args.coverage:
-        found = coverage_count(args.project, on=on, source=args.source)
+        if not args.build_known:
+            known, sources = known_surfaces(args.project)
+        found = coverage_count(args.project, on=on, source=args.source, known=known)
         if args.count:
             return {"coverage": found, "built": False}, found["text"] + "\n  nothing built (--count)"
         if not getattr(args, "output_json", False):
@@ -437,6 +442,9 @@ def cmd_generate(args, registry):
         coverage=args.coverage,
         on=on,
         source=args.source,
+        build_known=args.build_known,
+        known=known,
+        known_sources=sources,
     )
     keys = (
         "candidate_nodes",
@@ -505,6 +513,29 @@ def cmd_generate(args, registry):
         text += _sites_that_differ_lines(report, on_surface)
     if report.get("coverage"):
         text.append(f"  {report['coverage']['text']}")
+    known = report.get("known_elsewhere") or {}
+    if known.get("intermediates"):
+        parts = [
+            f"{known[key]} {what}"
+            for key, what in (
+                ("observed", "with a structure"),
+                ("running", "still running"),
+                ("elsewhere", "whose every start relaxed into another"),
+            )
+            if known.get(key)
+        ]
+        text.append(
+            f"  {known['intermediates']} {_plural(known['intermediates'], 'surface was', 'surfaces were')} left out: "
+            f"started or computed in another campaign of the project ({', '.join(parts)}); `mechanet record` "
+            "shows them, --build-known builds them again"
+        )
+    for entry in known.get("sources", {}).get("not_comparable") or ():
+        text.append(
+            f"  not compared: {entry['campaign']} was built with another {', '.join(entry['differs'])}, so its "
+            "surfaces are built here as if it did not exist"
+        )
+    for name in known.get("sources", {}).get("not_collected") or ():
+        text.append(f"  {name} has not been collected: its starts count, run `mechanet collect` on it")
     text += [f"  {k.replace('_', ' ')}: {report[k]}" for k in keys]
     text += _unused_translation_lines(report)
     text += _start_lines(report)
@@ -1754,6 +1785,12 @@ def build_parser(registry):
         "surface Pourbaix diagram that comes before the mechanism",
     )
     p.add_argument("--count", action="store_true", help="With --coverage: count the surfaces and build nothing")
+    p.add_argument(
+        "--build-known",
+        action="store_true",
+        help="With --coverage: also build the surfaces that another campaign of the project has started or "
+        "computed (by default they are left out; `mechanet record` shows them)",
+    )
     p.add_argument(
         "--on",
         action="append",

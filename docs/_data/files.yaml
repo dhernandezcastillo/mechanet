@@ -97,7 +97,7 @@ groups:
       - path: "campaign/network.json"
         written_by: "mechanet generate"
         when: "At generate; changed by `review --discover` and `--undiscover` and by `pathways --adopt`."
-        holds: "The intermediates (nodes), steps (edges) and catalytic cycles of the network, with their symmetry images."
+        holds: "The intermediates (nodes), steps (edges) and catalytic cycles of the network, with their symmetry images. In a coverage campaign, an intermediate that another campaign of the project has started or computed carries known_elsewhere (how it is known, where its structure lies) and has no start."
         edit: no
       - path: "campaign/config.json"
         written_by: "mechanet generate; `mechanet cluster use NAME` rewrites it"
@@ -113,7 +113,7 @@ groups:
       - path: "campaign/build_report.json"
         written_by: "mechanet generate"
         when: "At generate."
-        holds: "The counts of the build (intermediates, steps, cycles, starts), symmetry, kinds of start, placements built and rejected, hashes of the inputs and limitations; for a campaign on a surface, what was copied and what started anew."
+        holds: "The counts of the build (intermediates, steps, cycles, starts), symmetry, kinds of start, placements built and rejected, hashes of the inputs and limitations; for a campaign on a surface, what was copied and what started anew; for a coverage campaign, the surfaces left out because another campaign of the project has them (known_elsewhere)."
         edit: no
       - path: "campaign/sites.json"
         written_by: "mechanet generate"

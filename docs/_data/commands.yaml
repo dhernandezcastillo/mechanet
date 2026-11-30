@@ -46,6 +46,7 @@ commands:
     examples:
       - mechanet generate
       - mechanet generate --coverage --count
+      - mechanet generate --coverage --out round2
   plan:
     group: Network
     badges: [{kind: write, note: "the method card"}]

@@ -132,7 +132,13 @@ def formation_lines(data, activities=None):
     if not reservoirs["valid"]:
         raise ValueError("Reference chemical potentials are incomplete: " + "; ".join(reservoirs["errors"]))
     reference = network.get("reference", "ref")
+    elsewhere = [n["id"] for n in network["nodes"] if n.get("known_elsewhere")]
     if reference not in selected:
+        if reference in elsewhere:
+            raise ValueError(
+                f"This campaign left out {len(elsewhere)} surfaces that other campaigns of the project computed, the "
+                "reference among them: draw the diagram of all of them with `mechanet record --window LO:HI`"
+            )
         raise ValueError(
             f"The reference surface ({reference}) has no accepted energy yet; it anchors every formation free energy"
         )
