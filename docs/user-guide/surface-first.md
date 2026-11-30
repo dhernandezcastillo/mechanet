@@ -402,9 +402,19 @@ The record also lists two kinds of pattern that hold no structure:
 * patterns that were built but whose every start relaxed into another pattern;
 * patterns that wait for a start to finish.
 
-Energies are compared only between campaigns built from the same slab, the same sites and the
-same DFT inputs (INCAR files, KPOINTS, and the INCAR tags project.yaml adds). A campaign built
-with another INCAR is listed as a group of its own.
+Energies are compared only between campaigns whose energy surfaces are the same:
+
+* the same slab, with the same fixed atoms, the same sites and the same KPOINTS;
+* the same INCAR of the relaxation the energies come from (02_final), as it runs: its template
+  with the tags project.yaml adds. Tags that leave the energy surface alone do not count:
+  parallelization (KPAR, NCORE, NPAR), convergence (NELM, EDIFF, EDIFFG), the algorithm and the
+  mixing, output (LWAVE, LCHARG, LORBIT) and the starting moments (MAGMOM). The INCAR of 01_loose
+  does not count either: it only says where 02_final starts;
+* the same `vasp.dft_u` and `vasp.potcar_variants`.
+
+A campaign built with another ENCUT, say, is listed as a group of its own, and the record names
+the tags that differ. A round run with other KPAR and NCORE, for another machine, stays in the
+group.
 
 The command reads what each campaign's last `mechanet collect` wrote and changes no campaign. It
 writes three files into `<project>/record/`:
@@ -489,8 +499,9 @@ the project:
   start of it that is still running, or saw every start of it relax into another surface. It
   also holds under any name: a copy shifted by a lattice translation of the slab is the same
   surface.
-* **Only comparable campaigns count**: the same slab, sites and DFT inputs, as in the record. A
-  campaign built with another INCAR is named, and its surfaces are built again.
+* **Only comparable campaigns count**, by the rule of the record: another KPAR or NCORE does not
+  matter, another ENCUT does. A campaign that is not comparable is named with what differs, and
+  its surfaces are built again.
 * **A surface left out stays in the network**, marked `known_elsewhere` with where its structure
   lies, and gets no start. The slab as given is left out too once another campaign has it.
 * **When nothing new is left, `generate` refuses** instead of writing an empty campaign.
@@ -530,3 +541,7 @@ collected are read; collect them before you build. A structure that cannot be re
 with the reason (`taken_over.not_renamed`), and the intermediate falls back to steps 2 and 3. A
 structure that only exists as a shifted copy, on other sites, is not taken over yet.
 `--build-known` takes over nothing but the copies of `--from`, as before; so does `--from none`.
+
+A copied calculation keeps the settings it was prepared with, and `prepare` refuses it when the
+new campaign has others, also when only KPAR or NCORE changed. Keep the parallelization of the
+campaigns you copy from, or build without copies (`--build-known`, or `--from none`).

@@ -543,6 +543,11 @@ def cmd_generate(args, registry):
         )
     for name in known.get("sources", {}).get("not_collected") or ():
         text.append(f"  {name} has not been collected: its starts count, run `mechanet collect` on it")
+    for entry in [
+        *(known.get("sources", {}).get("not_read") or ()),
+        *((report.get("taken_over") or {}).get("sources", {}).get("not_read") or ()),
+    ]:
+        text.append(f"  not read: {entry['campaign']} ({entry['reason']})")
     taken = report.get("taken_over") or {}
     if taken.get("copied_states") and not report.get("surface"):
         text.append(

@@ -290,11 +290,12 @@ def energy_stage(config, energy_source=None):
     return STAGE_STATIC
 
 
-def configured_incar(campaign, stage, config):
+def configured_incar(campaign, stage, config, template=None):
     """The INCAR tags configured for ``stage``, the same for every state: its template with
     vasp.common_overrides and vasp.stage_overrides[stage] applied. :func:`stage_settings` adds
-    the per-state moments and DFT+U arrays and the protocol's fixed switches on top."""
-    values = read_incar(template_path(campaign, stage))
+    the per-state moments and DFT+U arrays and the protocol's fixed switches on top.
+    ``template``: another INCAR file to start from (the project's, before a campaign exists)."""
+    values = read_incar(template if template is not None else template_path(campaign, stage))
     vasp = (config or {}).get("vasp") or {}
     for overrides in (vasp.get("common_overrides") or {}, (vasp.get("stage_overrides") or {}).get(stage) or {}):
         values.update({str(k).upper(): incar_value(v) for k, v in overrides.items()})

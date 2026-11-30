@@ -16,6 +16,7 @@ import csv
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -35,7 +36,7 @@ from mechanet.plugins import default_registry
 from mechanet.pourbaix import _plane, node_label
 from mechanet.project import known_surfaces, load_project, resolve_config
 from mechanet import record as record_module
-from mechanet.record import _scenario, build_record, comparable_inputs, minima, write_record
+from mechanet.record import _scenario, build_record, comparable_inputs, input_differences, minima, write_record
 from mechanet.runner import run_state
 from mechanet.structure import Structure, minimum_image, read_poscar, write_poscar
 from mechanet.thermo import Conditions, reservoir_chemical_potentials
@@ -66,6 +67,14 @@ def structure(positions, symbols=("O", "H", "O", "H")):
         np.ones((len(symbols), 3), bool),
         [f"x{k}" for k in range(len(symbols))],
     )
+
+
+def set_encut(path, value):
+    """Give an INCAR file another ENCUT (in place of its line: MechaNet refuses a repeated tag)."""
+    path = Path(path)
+    text = path.read_text()
+    assert re.search(r"(?m)^\s*ENCUT\s*=", text), path
+    path.write_text(re.sub(r"(?m)^\s*ENCUT\s*=.*$", f"ENCUT = {value}", text))
 
 
 def energy_shift(state, reaction, target, extra=0.0):
@@ -187,6 +196,44 @@ class SameMinimumTests(unittest.TestCase):
 
 
 class ComparableInputsTests(unittest.TestCase):
+    def inputs(self, root, name, incar, config=None):
+        folder = Path(root) / name
+        (folder / "inputs").mkdir(parents=True)
+        (folder / "inputs" / "INCAR_final").write_text(incar, newline="")
+        write_json(folder / "sites.json", {"sites": [{"id": "m0001", "kind": "open_metal", "native": "empty"}]})
+        return comparable_inputs(folder, config=config or {})
+
+    def test_what_leaves_the_energy_surface_alone_does_not_count(self):
+        """Parallelization, convergence, algorithm and output tags, the starting moments and the way a
+        number is written: two campaigns that differ only there compare. KPAR = 2 in project.yaml as
+        well as in the INCAR."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = self.inputs(tmp, "a", "ENCUT = 520\nISPIN = 2\nGGA = PE\n")
+            same = [
+                self.inputs(tmp, "b", "ENCUT = 520.0\nISPIN = 2\nGGA = PE\nKPAR = 4\nNCORE = 16\nNELM = 200\n"),
+                self.inputs(tmp, "c", "ENCUT = 520\nISPIN = 2\nGGA = PE\nEDIFF = 1E-7\nALGO = All\nLWAVE = .FALSE.\n"),
+                self.inputs(tmp, "d", "ENCUT = 520\nISPIN = 2\nGGA = PE\nMAGMOM = 4*1\n"),
+                self.inputs(
+                    tmp, "e", "ENCUT = 520\nISPIN = 2\nGGA = PE\n", {"vasp": {"common_overrides": {"KPAR": 2}}}
+                ),
+            ]
+            for other in same:
+                self.assertEqual(input_differences(base, other), [])
+            # what sets the energy surface does, named with its tags
+            other = self.inputs(tmp, "f", "ENCUT = 400\nISPIN = 2\nGGA = PE\n")
+            self.assertEqual(input_differences(base, other), ["INCAR_final (ENCUT)"])
+            via_project = self.inputs(
+                tmp,
+                "g",
+                "ENCUT = 520\nISPIN = 2\nGGA = PE\n",
+                {"vasp": {"stage_overrides": {"02_final": {"GGA": "RP"}}}},
+            )
+            self.assertEqual(input_differences(base, via_project), ["INCAR_final (GGA)"])
+            with_u = self.inputs(
+                tmp, "h", "ENCUT = 520\nISPIN = 2\nGGA = PE\n", {"vasp": {"dft_u": {"Ni": {"L": 2, "U": 6.2, "J": 0}}}}
+            )
+            self.assertEqual(input_differences(base, with_u), ["vasp.dft_u"])
+
     def test_line_endings_do_not_matter_content_does(self):
         with tempfile.TemporaryDirectory() as tmp:
             dirs = []
@@ -323,8 +370,7 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
         # a copy of the coverage with another INCAR_final: its energies are not comparable
         cls.other = project / "coverage_other_incar"
         shutil.copytree(cls.coverage, cls.other)
-        with (cls.other / "inputs" / "INCAR_final").open("a") as stream:
-            stream.write("NELM = 61\n")
+        set_encut(cls.other / "inputs" / "INCAR_final", 600)
         cls.record = build_record(project)
         cls.drawn = build_record(project, window=(1.0, 1.8), scale="RHE")
 
@@ -573,7 +619,8 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
         hydroxo = f"coverage_on_{self.hydroxo_id}"
         self.assertEqual(known["sources"]["comparable"], ["coverage", hydroxo])
         self.assertEqual(
-            known["sources"]["not_comparable"], [{"campaign": "coverage_other_incar", "differs": ["INCAR_final"]}]
+            known["sources"]["not_comparable"],
+            [{"campaign": "coverage_other_incar", "differs": ["INCAR_final (ENCUT)"]}],
         )
         nodes = self.nodes(project / "round2")
         built = sorted(key for key, node in nodes.items() if node["state_ids"])
@@ -607,17 +654,35 @@ class ProjectRecordTests(GateMixin, unittest.TestCase):
         self.assertIn(Builder._node_key({"m0046": "H2O"}, None), known)  # the held water, shifted
         self.assertNotIn(Builder._node_key({"a0016": "OH", "m0038": "H2O"}, None), known)
 
+    def test_other_parallelization_for_the_next_round_changes_nothing(self):
+        """KPAR and NCORE for another machine, and another NELM: round 1 stays comparable, so the next
+        round builds only the new surface, and the record keeps the rounds in one group."""
+        project = self.project_copy("round_kpar", states=self.WITH_WATER)
+        data = yaml.safe_load((project / "project.yaml").read_text())
+        data["vasp"]["common_overrides"] = {"KPAR": 2, "NCORE": 16, "NELM": 99}
+        (project / "project.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
+        code, text, err = run("generate", project, "--coverage", "--count")
+        self.assertEqual(code, 0, err)
+        self.assertIn("7 already started or computed in other campaigns of the project, 1 new", text)
+        code, out, err = run("--json", "generate", project, "--coverage", "--out", project / "round2")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["known_elsewhere"]["intermediates"], 7)
+        groups = [g["campaigns"] for g in build_record(project)["groups"]]
+        self.assertIn(["coverage", f"coverage_on_{self.hydroxo_id}", "round2"], groups)
+
     def test_campaigns_with_other_dft_inputs_are_not_asked(self):
         project = self.project_copy("round_other_incar")
-        with (project / "inputs" / "INCAR_final").open("a") as stream:
-            stream.write("NELM = 62\n")
+        set_encut(project / "inputs" / "INCAR_final", 610)
         code, out, err = run("--json", "generate", project, "--coverage", "--out", project / "other")
         self.assertEqual(code, 0, err)
         known = json.loads(out)["known_elsewhere"]
         self.assertEqual((known["intermediates"], known["sources"]["comparable"]), (0, []))
         self.assertEqual(
             {entry["campaign"]: entry["differs"] for entry in known["sources"]["not_comparable"]},
-            {name: ["INCAR_final"] for name in ("coverage", f"coverage_on_{self.hydroxo_id}", "coverage_other_incar")},
+            {
+                name: ["INCAR_final (ENCUT)"]
+                for name in ("coverage", f"coverage_on_{self.hydroxo_id}", "coverage_other_incar")
+            },
         )
         self.assertTrue(all(node["state_ids"] for node in self.nodes(project / "other").values()))
 

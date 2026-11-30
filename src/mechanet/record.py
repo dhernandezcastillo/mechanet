@@ -69,8 +69,12 @@ HOW = {
 # Statuses of the reading of a relaxed structure that name the pattern it shows.
 _READ = {"same_occupancy": "own", "reassigned": "arrived", "unlisted_microstate": "held"}
 _DECIDED = {"assigned_by_explicit_review", "accepted_by_explicit_review"}
-# Input files whose content must agree for two campaigns' energies to be compared.
-_INPUT_FILES = ("seed.vasp", "INCAR_loose", "INCAR_final", "KPOINTS")
+# Input files whose content must agree for two campaigns' energies to be compared (with the
+# INCAR of the relaxation as it runs, see comparable_inputs), and their names in the reports.
+_INPUT_FILES = {"seed.vasp": "slab file", "KPOINTS": "KPOINTS"}
+# Besides the tags of vasp.FINAL_HAMILTONIAN_FREE_TAGS (parallelization, convergence, output),
+# the starting moments: they choose where a relaxation starts, not the energy surface.
+_STARTING_TAGS = frozenset({"MAGMOM"})
 
 
 def project_campaigns(project_dir):
@@ -110,11 +114,31 @@ def _text_hash(path, skip_first=False):
     return hashlib.sha256(b"\n".join(line.rstrip() for line in lines).strip()).hexdigest()
 
 
+def _energy_tags(values):
+    """The INCAR tags of a relaxation that set its energy surface, their values in a comparable
+    form (T and .TRUE., 500 and 500.0 agree): every tag but those that leave it alone
+    (vasp.FINAL_HAMILTONIAN_FREE_TAGS: parallelization such as KPAR and NCORE, convergence such as
+    NELM and EDIFF, the algorithm, output) and the starting moments."""
+    from .references import _tag_value
+    from .vasp import FINAL_HAMILTONIAN_FREE_TAGS
+
+    skip = FINAL_HAMILTONIAN_FREE_TAGS | _STARTING_TAGS
+    return {tag: _tag_value(value, tag) for tag, value in sorted(values.items()) if tag not in skip}
+
+
+def _hamiltonian(config):
+    """The settings of project.yaml besides the INCAR that change the energy surface."""
+    vasp = (config or {}).get("vasp") or {}
+    return {"dft_u": vasp.get("dft_u") or None, "potcar_variants": vasp.get("potcar_variants") or None}
+
+
 def comparable_inputs(campaign, config=None):
-    """What must agree for the energies of two campaigns to be compared: the content of the input
-    files the campaign copied (the slab with its fixed atoms, the INCARs, KPOINTS), the sites, and
-    the INCAR tags project.yaml sets on top of the files for the relaxations."""
-    from .vasp import STAGE_FINAL, STAGE_LOOSE
+    """What must agree for the energies of two campaigns to be compared: the slab with its fixed
+    atoms and KPOINTS (the content of the files the campaign copied), the sites, the INCAR of the
+    relaxation whose energy is used (02_final: its template with the tags project.yaml adds) in
+    the tags that set the energy surface (:func:`_energy_tags`: KPAR, NCORE, NELM, ... do not
+    count), and vasp.dft_u and vasp.potcar_variants."""
+    from .vasp import STAGE_FINAL, configured_incar
 
     campaign = Path(campaign)
     config = read_json(campaign / "config.json") if config is None else config
@@ -126,14 +150,8 @@ def comparable_inputs(campaign, config=None):
     sites = sorted(
         (str(s["id"]), str(s["kind"]), str(s["native"])) for s in read_json(campaign / "sites.json")["sites"]
     )
-    vasp = config.get("vasp") or {}
-    stage = vasp.get("stage_overrides") or {}
-    overrides = {
-        "common": vasp.get("common_overrides") or {},
-        STAGE_LOOSE: stage.get(STAGE_LOOSE) or {},
-        STAGE_FINAL: stage.get(STAGE_FINAL) or {},
-    }
-    return {"files": files, "sites": sites, "incar_overrides": overrides}
+    incar = _energy_tags(configured_incar(campaign, STAGE_FINAL, config))
+    return {"files": files, "sites": sites, "incar_final": incar, "hamiltonian": _hamiltonian(config)}
 
 
 def _key_text(inputs):
@@ -142,10 +160,10 @@ def _key_text(inputs):
 
 def inputs_of_config(config, base_dir=".", registry=None):
     """:func:`comparable_inputs` of the campaign a config would build, before it is built: the
-    slab as the build writes it (inputs/seed.vasp, with its fixed atoms), the INCAR and KPOINTS
-    files, the sites and the INCAR tags of project.yaml."""
+    slab as the build writes it (inputs/seed.vasp, with its fixed atoms), KPOINTS, the sites, the
+    INCAR of 02_final with the tags of project.yaml, and vasp.dft_u and vasp.potcar_variants."""
     from .builder import Builder
-    from .vasp import STAGE_FINAL, STAGE_LOOSE
+    from .vasp import STAGE_FINAL, configured_incar
 
     config = deepcopy(config)
     (config.get("scope") or {}).pop("surface", None)
@@ -154,24 +172,28 @@ def inputs_of_config(config, base_dir=".", registry=None):
         seed = Path(scratch) / "seed.vasp"
         builder.write_seed(seed)
         files = {"seed.vasp": _text_hash(seed, skip_first=True)}
-        for name, key in (("INCAR_loose", "incar_loose"), ("INCAR_final", "incar_final"), ("KPOINTS", "kpoints")):
-            path = builder.input_paths.get(key)
-            files[name] = _text_hash(path) if path is not None and path.is_file() else None
+        path = builder.input_paths.get("kpoints")
+        files["KPOINTS"] = _text_hash(path) if path is not None and path.is_file() else None
         sites = sorted((str(aid), str(site["kind"]), str(site["native"])) for aid, site in builder.sites.items())
-    vasp = config.get("vasp") or {}
-    stage = vasp.get("stage_overrides") or {}
-    overrides = {
-        "common": vasp.get("common_overrides") or {},
-        STAGE_LOOSE: stage.get(STAGE_LOOSE) or {},
-        STAGE_FINAL: stage.get(STAGE_FINAL) or {},
-    }
-    return {"files": files, "sites": sites, "incar_overrides": overrides}
+        template = builder.input_paths.get("incar_final")
+        incar = _energy_tags(configured_incar(None, STAGE_FINAL, config, template=template or Path("missing")))
+    return {"files": files, "sites": sites, "incar_final": incar, "hamiltonian": _hamiltonian(config)}
 
 
-def _differences(first, second):
-    """What two :func:`comparable_inputs` differ in, in words."""
-    out = [name for name in _INPUT_FILES if first["files"].get(name) != second["files"].get(name)]
-    return out + [what for what in ("sites", "incar_overrides") if first[what] != second[what]]
+def input_differences(first, second):
+    """What two :func:`comparable_inputs` differ in, in words: "slab file", "KPOINTS",
+    "INCAR_final (ENCUT, GGA)" with the tags, "sites", "vasp.dft_u", "vasp.potcar_variants"."""
+    out = [label for name, label in _INPUT_FILES.items() if first["files"].get(name) != second["files"].get(name)]
+    mine, theirs = first.get("incar_final") or {}, second.get("incar_final") or {}
+    tags = sorted(tag for tag in set(mine) | set(theirs) if mine.get(tag) != theirs.get(tag))
+    if tags:
+        out.append(f"INCAR_final ({', '.join(tags)})")
+    if first["sites"] != second["sites"]:
+        out.append("sites")
+    for key in ("dft_u", "potcar_variants"):
+        if (first.get("hamiltonian") or {}).get(key) != (second.get("hamiltonian") or {}).get(key):
+            out.append(f"vasp.{key}")
+    return out
 
 
 def comparable_campaigns(project_dir, config, base_dir=".", registry=None):
@@ -180,17 +202,23 @@ def comparable_campaigns(project_dir, config, base_dir=".", registry=None):
     them, those that were not comparable with what differs, and (filled in by the callers) those
     not collected."""
     mine = inputs_of_config(config, base_dir, registry)
-    comparable, other = [], []
+    comparable, other, unreadable = [], [], []
     for campaign in project_campaigns(project_dir):
         try:
             theirs = comparable_inputs(campaign)
-        except (OSError, KeyError, ValueError):
+        except (OSError, KeyError, ValueError) as error:
+            unreadable.append({"campaign": campaign.name, "reason": str(error)})
             continue
         if _key_text(theirs) == _key_text(mine):
             comparable.append(campaign)
         else:
-            other.append({"campaign": campaign.name, "differs": _differences(mine, theirs)})
-    return comparable, {"comparable": [c.name for c in comparable], "not_comparable": other, "not_collected": []}
+            other.append({"campaign": campaign.name, "differs": input_differences(mine, theirs)})
+    return comparable, {
+        "comparable": [c.name for c in comparable],
+        "not_comparable": other,
+        "not_read": unreadable,
+        "not_collected": [],
+    }
 
 
 def structures_by_key(project_dir, config, base_dir=".", registry=None):
@@ -1262,9 +1290,7 @@ def build_record(
     records.sort(key=lambda g: -len(g["campaigns"]))
     for group in records[1:]:
         first, mine = records[0]["inputs"], group["inputs"]
-        group["differs_from_first"] = [
-            name for name in _INPUT_FILES if first["files"].get(name) != mine["files"].get(name)
-        ] + [what for what in ("sites", "incar_overrides") if first[what] != mine[what]]
+        group["differs_from_first"] = input_differences(first, mine)
     return {
         "schema_version": SCHEMA_VERSION,
         "written_utc": utc_now(),

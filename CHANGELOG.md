@@ -14,6 +14,9 @@
   another, and patterns still waiting for a start, are listed. Campaigns built with other DFT
   inputs form groups of their own. The command writes `record/record.json`, `patterns.csv` and
   `structures.csv` and changes no campaign. A campaign not collected yet counts with its starts.
+  Campaigns compare when their energy surfaces are the same: slab, sites, KPOINTS, the INCAR of
+  02_final as it runs in the tags that set the energy surface (KPAR, NCORE, NELM, EDIFF, ALGO,
+  LWAVE, MAGMOM, ... do not count), `vasp.dft_u` and `vasp.potcar_variants`.
 
   The record also:
   - counts the patterns attempted (built with a start), observed (holding a structure) and
