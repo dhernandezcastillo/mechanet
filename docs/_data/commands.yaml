@@ -46,6 +46,7 @@ commands:
     examples:
       - mechanet generate
       - mechanet generate --coverage --count
+      - mechanet generate --coverage --out round2
   plan:
     group: Network
     badges: [{kind: write, note: "the method card"}]
@@ -180,6 +181,14 @@ commands:
     examples:
       - mechanet pourbaix --plot
       - mechanet pourbaix --scale RHE --window 1.0:1.8 --figures
+  record:
+    group: Analysis
+    badges: [{kind: read}, {kind: write, note: "writes into <project>/record (or --out); no campaign is changed"}]
+    examples:
+      - mechanet record
+      - mechanet record --window 1.0:1.8 --scale RHE
+      - mechanet record --only coverage --only coverage_on_oxo --window 1.0:1.8 --scale RHE
+      - mechanet record --campaign ../elsewhere/coverage_on_oxo
   report:
     group: Analysis
     badges: [{kind: write}]

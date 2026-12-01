@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -405,7 +406,7 @@ def _pair_lines(report):
 
 
 def cmd_generate(args, registry):
-    from .project import coverage_count, generate
+    from .project import coverage_count, generate, known_surfaces
 
     if args.count and not args.coverage:
         raise ValueError("--count goes with --coverage: it counts the surfaces of the coverage campaign")
@@ -423,8 +424,11 @@ def cmd_generate(args, registry):
             texts.append(text)
         return {"campaigns": reports}, "\n".join(texts)
     on = surfaces[0] if surfaces else None
+    known = sources = None
     if args.coverage:
-        found = coverage_count(args.project, on=on, source=args.source)
+        if not args.build_known:
+            known, sources = known_surfaces(args.project)
+        found = coverage_count(args.project, on=on, source=args.source, known=known)
         if args.count:
             return {"coverage": found, "built": False}, found["text"] + "\n  nothing built (--count)"
         if not getattr(args, "output_json", False):
@@ -437,6 +441,9 @@ def cmd_generate(args, registry):
         coverage=args.coverage,
         on=on,
         source=args.source,
+        build_known=args.build_known,
+        known=known,
+        known_sources=sources,
     )
     keys = (
         "candidate_nodes",
@@ -468,9 +475,10 @@ def cmd_generate(args, registry):
                 if on_surface["relaxed_surface_state"]
                 else "the surface has no relaxed structure there yet, so new intermediates start from the slab"
             )
+            copied_from = ", ".join(on_surface.get("imported_from_campaigns") or []) or on_surface["source_campaign"]
             text.append(
                 f"  {on_surface['imported_states']} finished calculations of {on_surface['imported_nodes']} "
-                f"intermediates copied from {on_surface['source_campaign']}; {started}"
+                f"intermediates copied from {copied_from}; {started}"
             )
             not_copied = on_surface.get("not_copied") or []
             became_other = sum(1 for entry in not_copied if "relaxed_into" in entry)
@@ -480,14 +488,22 @@ def cmd_generate(args, registry):
                     "copied: the relaxed structure is no longer the intermediate it was built as "
                     "(build_report.json: surface.not_copied)"
                 )
-            higher = sum(1 for entry in not_copied if entry.get("reason", "").startswith("a lower structure"))
+            higher = sum(
+                1 for entry in not_copied if entry.get("reason", "").startswith("a lower structure of this surface")
+            )
+            # an intermediate that starts from a lower structure found elsewhere (said with taken_over)
+            elsewhere = sum(
+                1
+                for entry in not_copied
+                if entry.get("reason", "").startswith("a lower structure of this intermediate")
+            )
             if higher:
                 text.append(
                     f"  {higher} finished {_plural(higher, 'calculation', 'calculations')} of the surface itself "
                     f"{_plural(higher, 'was', 'were')} not copied: the structure it starts from here lies lower "
                     "(surface.not_copied)"
                 )
-            unfinished = len(not_copied) - became_other - higher
+            unfinished = len(not_copied) - became_other - higher - elsewhere
             if unfinished:
                 text.append(
                     f"  {unfinished} {_plural(unfinished, 'calculation that has', 'calculations that have')} not "
@@ -505,6 +521,62 @@ def cmd_generate(args, registry):
         text += _sites_that_differ_lines(report, on_surface)
     if report.get("coverage"):
         text.append(f"  {report['coverage']['text']}")
+    known = report.get("known_elsewhere") or {}
+    if known.get("intermediates"):
+        parts = [
+            f"{known[key]} {what}"
+            for key, what in (
+                ("observed", "with a structure"),
+                ("running", "still running"),
+                ("elsewhere", "whose every start relaxed into another"),
+            )
+            if known.get(key)
+        ]
+        text.append(
+            f"  {known['intermediates']} {_plural(known['intermediates'], 'surface was', 'surfaces were')} left out: "
+            f"started or computed in another campaign of the project ({', '.join(parts)}); `mechanet record` "
+            "shows them, --build-known builds them again"
+        )
+    for entry in known.get("sources", {}).get("not_comparable") or ():
+        text.append(
+            f"  not compared: {entry['campaign']} was built with another {', '.join(entry['differs'])}, so its "
+            "surfaces are built here as if it did not exist"
+        )
+    for name in known.get("sources", {}).get("not_collected") or ():
+        text.append(f"  {name} has not been collected: its starts count, run `mechanet collect` on it")
+    for entry in [
+        *(known.get("sources", {}).get("not_read") or ()),
+        *((report.get("taken_over") or {}).get("sources", {}).get("not_read") or ()),
+    ]:
+        text.append(f"  not read: {entry['campaign']} ({entry['reason']})")
+    taken = report.get("taken_over") or {}
+    if taken.get("copied_states") and not report.get("surface"):
+        text.append(
+            f"  {taken['copied_states']} finished calculations of {taken['copied_intermediates']} intermediates "
+            f"copied from {', '.join(taken['copied_from'])}"
+        )
+    found = taken.get("started_from_found") or []
+    if found:
+        text.append(
+            f"  {len(found)} {_plural(len(found), 'intermediate starts', 'intermediates start')} from a lower "
+            "structure that a start built as another intermediate relaxed into; "
+            f"{_plural(len(found), 'its own calculations stay', 'their own calculations stay')} where they are "
+            "(build_report.json: taken_over.started_from_found)"
+        )
+    for entry in taken.get("not_renamed") or ():
+        text.append(
+            f"  {entry['node_id']}: the lower structure {entry['structure']} could not be taken over "
+            f"({entry['reason']}); its own calculations are used"
+        )
+    for entry in taken.get("sources", {}).get("not_comparable") or ():
+        text.append(
+            f"  not compared: {entry['campaign']} was built with another {', '.join(entry['differs'])}, so nothing "
+            "of it is taken over"
+        )
+    for name in taken.get("sources", {}).get("not_collected") or ():
+        text.append(
+            f"  {name} has not been collected: nothing of it is taken over until `mechanet collect` has read it"
+        )
     text += [f"  {k.replace('_', ' ')}: {report[k]}" for k in keys]
     text += _unused_translation_lines(report)
     text += _start_lines(report)
@@ -761,9 +833,27 @@ def cmd_prepare(args, registry):
         + _table(result["prepared"][:10], ["state_id", "potcar_ready"])
         + (f"\n... {result['count'] - 10} more" if result["count"] > 10 else "")
         + (f"\nNOTE: {result['note']}" if result.get("note") else "")
+        + _kept_copies_text(result.get("copies_kept") or [])
         + "".join(f"\nWARNING: {w}" for w in result.get("warnings") or [])
     )
+    if result.get("copies_kept"):
+        out["copies_kept"] = result["copies_kept"]
     return out, text
+
+
+def _kept_copies_text(kept):
+    """The copied calculations prepare kept with the settings they were prepared with, in one line."""
+    if not kept:
+        return ""
+    tags = sorted({tag for entry in kept for tag in entry["tags"]})
+    return (
+        f"\nNOTE: {len(kept)} copied {_plural(len(kept), 'calculation keeps', 'calculations keep')} the settings "
+        f"{_plural(len(kept), 'it was', 'they were')} prepared with. "
+        f"{_plural(len(kept), 'It differs', 'They differ')} from this campaign's only in "
+        + (", ".join(tags) or "what follows from such tags")
+        + ", which leave the energy surface alone, so the energies compare; a later stage of "
+        f"{_plural(len(kept), 'it', 'them')} runs with those settings (plan.json of each)."
+    )
 
 
 def cmd_submit(args, registry):
@@ -1755,6 +1845,14 @@ def build_parser(registry):
     )
     p.add_argument("--count", action="store_true", help="With --coverage: count the surfaces and build nothing")
     p.add_argument(
+        "--build-known",
+        action="store_true",
+        help="Build as before the project was asked: with --coverage also the surfaces another campaign of the "
+        "project has started or computed (left out by default); without it, take over nothing of the other "
+        "campaigns but what --from copies (by default an intermediate they computed is copied, or started "
+        "from a lower structure another start relaxed into)",
+    )
+    p.add_argument(
         "--on",
         action="append",
         metavar="SURFACE",
@@ -2073,6 +2171,7 @@ COMMAND_ORDER = (
     "plot-profile",
     "pathways",
     "pourbaix",
+    "record",
     "report",
     "plugins",
 )
@@ -2087,12 +2186,40 @@ def _order_command_list(subparsers):
     actions.sort(key=lambda action: rank.get(getattr(action, "dest", None), len(rank)))
 
 
+# A value that is a range or a list and starts with a minus sign: -0.2:0.2, -0.5,0,0.5.
+NEGATIVE_RANGE = re.compile(r"^-(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?[:,]")
+
+
+def negative_values_joined(parser, argv):
+    """``argv`` with each range or list that starts with a minus sign joined to the option it is the
+    value of: ``--window -0.2:0.2`` becomes ``--window=-0.2:0.2``. Python before 3.14 reads such a
+    value as an option of its own and stops with "expected one argument". A lone negative number
+    is read right by every version and stays as it is, and so does the value of an option that
+    takes none."""
+    out, chain = [], [parser]
+    for token in argv:
+        subcommands = next((a for a in chain[-1]._actions if isinstance(a, argparse._SubParsersAction)), None)
+        if subcommands is not None and token in subcommands.choices:
+            chain.append(subcommands.choices[token])
+        previous = out[-1] if out else ""
+        if NEGATIVE_RANGE.match(token) and previous.startswith("--") and "=" not in previous:
+            action = next(
+                (p._option_string_actions[previous] for p in reversed(chain) if previous in p._option_string_actions),
+                None,
+            )
+            if action is not None and action.nargs != 0:
+                out[-1] = f"{previous}={token}"
+                continue
+        out.append(token)
+    return out
+
+
 def main(argv=None):
     from .plugins import default_registry
 
     registry = default_registry()
     parser = build_parser(registry)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(negative_values_joined(parser, sys.argv[1:] if argv is None else [str(a) for a in argv]))
     args.output_json = args.json_global or getattr(args, "json", None) is True
     show_traceback = args.traceback_global or getattr(args, "traceback", None) is True
     if getattr(args, "handler", None) is None:

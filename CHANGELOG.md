@@ -1,5 +1,76 @@
 # Changelog
 
+## Unreleased
+
+- **What a project has computed: `mechanet record`.** It reads every campaign of a project and
+  files every finished relaxation once:
+  - under the pattern of the sites it relaxed into, whatever its start was built as. Copies
+    shifted by a lattice translation of the slab count as one pattern.
+  - within that pattern, under the minimum it reached. Two structures are the same minimum only
+    when their energies, atoms and local moments all agree, within the limits `select` merges
+    duplicates with.
+
+  A calculation copied with `generate --from` counts once. Patterns whose every start relaxed into
+  another, and patterns still waiting for a start, are listed. Campaigns built with other DFT
+  inputs form groups of their own. The command writes `record/record.json`, `patterns.csv` and
+  `structures.csv` and changes no campaign. A campaign not collected yet counts with its starts.
+  Campaigns compare when their energy surfaces are the same: slab, sites, KPOINTS, the INCAR of
+  02_final as it runs in the tags that set the energy surface (KPAR, NCORE, NELM, EDIFF, ALGO,
+  LWAVE, MAGMOM, ... do not count), `vasp.dft_u` and `vasp.potcar_variants`.
+
+  The record also:
+  - counts the patterns attempted (built with a start), observed (holding a structure) and
+    observed only (reached by starts built as other patterns);
+  - names, for each structure, what its start was built from and the kind of start, and for
+    each pattern the structure its energy comes from;
+  - marks the patterns that lie outside the site states the coverage campaigns declare (water on
+    a metal when the coverage lists O and OH): they compete, but nothing is built around them
+    without a decision;
+  - lists the campaigns it read with the sha256 of the files read from them; `--only DIR` reads
+    the campaigns named and no other.
+
+  With `--window LO:HI` it draws the surface Pourbaix diagram of each group from all its
+  campaigns, at the level of `pourbaix --screening`, and lists the candidates
+  (`record/candidates.csv`). It draws it twice: from the structures `collect` accepts, and with
+  the held structures as well (except those whose reading rests on one number), and says what
+  they change. From one campaign alone it gives what `pourbaix --screening` gives for it.
+
+- **A coverage campaign asks the record before it is built (rounds).** `generate --coverage`
+  leaves out every surface that a comparable campaign of the project has already started or
+  computed, under any shifted name: one it holds a structure of (built as it, arrived from another
+  start, or held), one with a start still running, one whose every start relaxed elsewhere. Such a
+  surface stays in the network, marked `known_elsewhere`, with no start. `--count` says how many
+  are known and how many are new; `generate` refuses when nothing new is left; `--build-known`
+  builds everything as before. A round is a new campaign: the record joins them, and the
+  `pourbaix` of a round alone points to `mechanet record --window`.
+
+- **A campaign for a mechanism takes over what the project computed.** `generate` (and
+  `generate --on` without `--coverage`) represents each intermediate by the lowest structure the
+  comparable, collected campaigns of the project hold (`docs/planned.md`, copied-intermediates,
+  now from every campaign instead of the one of `--from`). A structure that a start built as
+  another intermediate relaxed into, lower than the intermediate's own calculations by more than
+  5 meV, gives it one start at its renamed positions. Otherwise its own calculations are copied
+  from whichever campaign holds them. The build report says what was taken over
+  (`taken_over`); `--build-known` takes over nothing but the copies of `--from`.
+
+- **`prepare` keeps a copied calculation that differs from its campaign only in tags that leave
+  the energy surface alone** (KPAR, NCORE, NELM, EDIFF, ALGO, LWAVE, MAGMOM, ...; the set of
+  `vasp.ENERGY_SURFACE_FREE_TAGS`, which the record uses too). Before, any difference refused it,
+  so that a campaign on a surface could not reuse the calculations of the coverage once the
+  parallelization changed. The copy keeps its `plan.json` and INCARs, a later stage of it runs
+  with them, and `prepare` names the tags that differ (`copies_kept`). Any other difference is
+  still refused.
+
+- **A range that starts with a minus sign is read as the value of its option** on every Python
+  version: `--window -0.2:0.2`, `--potential -0.5:2.5`, `--at-potential -0.2,0,0.2`. Before
+  Python 3.14 such a value was taken for an option, and the command stopped with "expected one
+  argument" (`--window=-0.2:0.2` worked).
+
+- **The method card names the water pressure and the tabulated corrections (card schema 4).**
+  `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`
+  are in its `thermodynamics` block, so a change of either after the first submission shows. A
+  card frozen by an older MechaNet is compared without them, with a note.
+
 ## 0.2.0a1 (2026-11-28)
 
 The first public release of MechaNet, as an alpha: the workflow is complete, documented and

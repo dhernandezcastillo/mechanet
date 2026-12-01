@@ -417,6 +417,29 @@ def _pair_distance(config):
     return None
 
 
+# The keys of the thermodynamics block that a card of schema 4 names and older cards do not.
+THERMODYNAMICS_OF_SCHEMA_4 = ("water_equilibrium_pressure_bar", "electronic_mode_corrections")
+
+
+def water_pressure(thermo):
+    """The pressure (bar) of the water vapour that stands for liquid water (``thermodynamics`` of a
+    config): the default where none is set."""
+    from .thermo import WATER_EQUILIBRIUM_PRESSURE_BAR
+
+    value = (thermo or {}).get("water_equilibrium_pressure_bar")
+    return float(WATER_EQUILIBRIUM_PRESSURE_BAR if value is None else value)
+
+
+def screening_corrections(thermo):
+    """The tabulated ZPE - TS per added atom the screening level uses (``thermodynamics`` of a
+    config): the values as numbers, the defaults when the key is not set, None when it is set to
+    none."""
+    from .thermo import SCREENING_CORRECTIONS
+
+    value = (thermo or {}).get("electronic_mode_corrections", SCREENING_CORRECTIONS)
+    return {str(k): float(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+
 def method_card(campaign, config=None, network=None):
     """Machine-readable description of the method (functional, U, dispersion, references, versions).
 
@@ -431,6 +454,10 @@ def method_card(campaign, config=None, network=None):
     density of 01_loose. The symmetry block names geometry.symmetry_moment_tolerance_muB when
     the build compared starting moments given atom by atom within it, as network.json records
     (``network``: the network of the campaign when the caller has read it already).
+
+    The thermodynamics block (card schema 4) also names the water pressure that stands for liquid
+    water and the tabulated ZPE - TS of the screening level, as the analysis uses them (the
+    defaults where the project sets none).
 
     A card frozen by an earlier version is compared in the sections it has, as it was written,
     with a note on what cannot be detected for it.
@@ -461,7 +488,7 @@ def method_card(campaign, config=None, network=None):
         # sites of a surface were computed once only where the surface agrees between them within this
         symmetry["merge_sites_within_A"] = config["geometry"]["merge_sites_within_A"]
     card = {
-        "schema_version": 3,
+        "schema_version": 4,
         "written_utc": utc_now(),
         "mechanet_version": __version__,
         "python": platform.python_version(),
@@ -490,6 +517,8 @@ def method_card(campaign, config=None, network=None):
             "pH": thermo.get("pH"),
             "references_file": references,
             "references_sha256": file_hash(references) if references and Path(references).is_file() else None,
+            "water_equilibrium_pressure_bar": water_pressure(thermo),
+            "electronic_mode_corrections": screening_corrections(thermo),
         },
         "symmetry": symmetry,
         "scope": {"pair_max_distance_A": _pair_distance(config)},
@@ -520,6 +549,19 @@ def method_card(campaign, config=None, network=None):
                 f"The frozen card (schema {schema}) does not record what the electrons of a run start from; "
                 "changes of vasp.restart, vasp.carried_moment_factor, vasp.magmom_by_id or vasp.magmom_default "
                 "since the first submission cannot be detected."
+            )
+        if schema < 4:
+            # A card of schema 1 to 3, from before the thermodynamics block named the water pressure and
+            # the tabulated corrections: that block is compared without them.
+            def without(block):
+                return {k: v for k, v in block.items() if k not in THERMODYNAMICS_OF_SCHEMA_4} if block else block
+
+            old = {**old, "thermodynamics": without(old.get("thermodynamics"))}
+            current = {**current, "thermodynamics": without(current.get("thermodynamics"))}
+            notes.append(
+                f"The frozen card (schema {schema}) does not record the water pressure or the tabulated ZPE - TS; "
+                "changes of thermodynamics.water_equilibrium_pressure_bar or "
+                "thermodynamics.electronic_mode_corrections since the first submission cannot be detected."
             )
         if notes:
             card["frozen_card_note"] = " ".join(notes)

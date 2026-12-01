@@ -274,6 +274,8 @@ What the campaign contains:
   report, `seeded_from` in state.json). If the atoms cannot be renamed, the note says why and
   the surface falls back to its own calculation, or to the slab with every adsorbate placed
   anew.
+* **Every other intermediate is represented the same way, from the whole project.** See
+  [what a mechanism campaign takes over](#what-a-mechanism-campaign-takes-over).
 
 Symmetry follows the surface: of the lattice translations of the slab, only those that map
 the surface onto itself merge intermediates. A surface with OH on every second site has
@@ -364,7 +366,9 @@ the finished calculations from any campaign of the same project (`--from none` u
 an ID is then still read from the coverage campaign, for its pattern only).
 A campaign built from another slab file, or run with other INCAR or KPOINTS files, is
 refused: its energies would not be comparable. Other `vasp` or `frequency` settings in
-project.yaml are noticed when the copied calculations are prepared, and `prepare` says so.
+project.yaml are noticed when the copied calculations are prepared: `prepare` refuses a copy
+prepared with other settings, unless they differ only in tags that leave the energy surface
+alone ([see below](#what-a-mechanism-campaign-takes-over)).
 
 ### A second pass around a surface
 
@@ -372,4 +376,179 @@ project.yaml are noticed when the copied calculations are prepared, and `prepare
 of around the slab: the combinations of `scope.coverage` are counted from the surface. With
 `max_changed_sites: 2` this probes, for example, OOH, OO and water next to a surface that a
 first pass with O and OH brought out, at a fraction of the cost of every combination. The
-campaign goes to `<project>/coverage_on_NAME`; surfaces the first pass has relaxed are copied.
+campaign goes to `<project>/coverage_on_NAME`. Surfaces that another campaign of the project has
+already started or computed are left out ([rounds](#rounds-a-new-campaign-each)).
+
+### What a project has computed
+
+After a few campaigns the same surface can lie in several of them. It may have been computed
+in one, copied into another, or reached by a start of a third that relaxed into it.
+`mechanet record` reads every campaign of the project and shows it all in one place:
+
+```bash
+mechanet record
+```
+
+Every finished relaxation is filed once:
+
+* **Under the pattern it relaxed into**, whatever its start was built as. A pattern and its
+  copies shifted by a lattice translation of the slab are one pattern. A structure that relaxed
+  into a pattern its campaign does not list is filed too, under the pattern it shows.
+* **Within that pattern, under the minimum it reached.** It is either a minimum of its own or a
+  repeat of one found before
+  ([one intermediate, several minima](../science/relaxed-structures.md#one-intermediate-several-minima)).
+* **A calculation copied by `generate --from` counts once.**
+
+The record also lists two kinds of pattern that hold no structure:
+
+* patterns that were built but whose every start relaxed into another pattern;
+* patterns that wait for a start to finish.
+
+Energies are compared only between campaigns whose energy surfaces are the same:
+
+* the same slab, with the same fixed atoms, the same sites and the same KPOINTS;
+* the same INCAR of the relaxation the energies come from (02_final), as it runs: its template
+  with the tags project.yaml adds. Tags that leave the energy surface alone do not count:
+  parallelization (KPAR, NCORE, NPAR), convergence (NELM, EDIFF, EDIFFG), the algorithm and the
+  mixing, output (LWAVE, LCHARG, LORBIT) and the starting moments (MAGMOM). The INCAR of 01_loose
+  does not count either: it only says where 02_final starts;
+* the same `vasp.dft_u` and `vasp.potcar_variants`.
+
+A campaign built with another ENCUT, say, is listed as a group of its own, and the record names
+the tags that differ. A round run with other KPAR and NCORE, for another machine, stays in the
+group.
+
+The command reads what each campaign's last `mechanet collect` wrote and changes no campaign. It
+writes three files into `<project>/record/`:
+
+* `record.json`: everything;
+* `patterns.csv`: one row per pattern, with its structures, minima, repeats, lowest energy and
+  spread;
+* `structures.csv`: one row per structure, with the three numbers of its comparison.
+
+Run `collect` on a campaign first. A campaign without tables counts with its starts, as
+running, but its structures are not read; the record also says when relaxations finished after
+the last collect.
+
+#### Counts, starts and sources
+
+For each group the record counts the patterns three ways:
+
+* **attempted**: built with a start of their own;
+* **observed**: holding at least one structure;
+* **observed only**: holding structures although no start was built as them, because starts
+  built as other patterns relaxed into them.
+
+A statement such as "every surface near the stable one was computed" rests on these counts, not
+on the number of starts.
+
+Each structure also names what its start was built from (its parent: the slab file, or a relaxed
+surface of another campaign) and the kind of start. `start_families` in `patterns.csv` counts the
+different ones among a pattern's structures. Several structures built from one parent in one way
+are not independent samples of the pattern.
+
+`--only DIR` (repeat it for several) reads the campaigns named and no other. `record.json` lists
+every campaign it read with the sha256 of the files it read from it, so a later reader can tell
+whether a campaign has changed since.
+
+#### One diagram from all the campaigns
+
+With a potential window, the record also draws the surface Pourbaix diagram of each group from
+all its campaigns and lists the candidates in the window, as `pourbaix --window` does for one
+campaign:
+
+```bash
+mechanet record --window 1.0:1.8 --scale RHE
+```
+
+Each pattern takes the energy of its lowest structure in any campaign of the group. The level is
+that of `pourbaix --screening`: the relaxed energy (02_final E0) plus the tabulated ZPE − TS. From
+one campaign alone, the record gives the stable surfaces and the candidates that
+`pourbaix --screening` gives for that campaign. There is one exception. A campaign built on a
+relaxed surface can keep a pattern and its shifted copy apart, when that surface differs between
+the sites they occupy. The record still counts them as one pattern, with the energy of the lower.
+
+It draws the diagram twice:
+
+* from the structures `collect` accepts, the ones `pourbaix` uses;
+* with the held structures as well, those that relaxed into a pattern their campaign does not
+  list. A held structure whose reading rests on one number (a distance between the two limits of
+  a bond, a molecule that nearly counts as free) is left out of both.
+
+A held structure counts once someone has decided on it (`review --discover`). Until then the
+record shows both diagrams and says what the held structures change. Each candidate names the
+structure that gives its energy, and says when that structure is a held one.
+
+The record marks every pattern that lies outside the site states the coverage campaigns of the
+group declare (`scope.coverage.states`), such as water on a metal when the coverage lists only O
+and OH. Such a pattern competes in the diagram, but the coverage did not set out to compute it:
+build around it only after a decision.
+
+The other settings are those of `pourbaix`: `--margin`, `--window-pH`, `--potential` and
+`--references`. The temperature, the pH, the water pressure and the tabulated corrections are
+those of the group's first campaign; the record warns when another campaign of the group sets
+them otherwise. The candidates go to `record/candidates.csv`, one row per candidate and diagram.
+
+### Rounds: a new campaign each
+
+A coverage is often computed in rounds: a first pass, then more states or sites, or the states
+around a surface the first pass brought out. Each round is a campaign of its own, and no campaign
+is changed once it is built. Before a coverage campaign is built, `generate` asks the record of
+the project:
+
+* **A surface that another campaign has started or computed is left out.** That holds whether
+  the campaign holds a structure of it (built as it, arrived from another start, or held), has a
+  start of it that is still running, or saw every start of it relax into another surface. It
+  also holds under any name: a copy shifted by a lattice translation of the slab is the same
+  surface.
+* **Only comparable campaigns count**, by the rule of the record: another KPAR or NCORE does not
+  matter, another ENCUT does. A campaign that is not comparable is named with what differs, and
+  its surfaces are built again.
+* **A surface left out stays in the network**, marked `known_elsewhere` with where its structure
+  lies, and gets no start. The slab as given is left out too once another campaign has it.
+* **When nothing new is left, `generate` refuses** instead of writing an empty campaign.
+
+```bash
+mechanet generate --coverage --count          # how many surfaces are known, how many new
+mechanet generate --coverage --out round2     # builds only the new ones
+mechanet generate --coverage --on ID          # the states around a surface, new ones only
+```
+
+`--build-known` builds every surface again, as before.
+
+A round alone holds only its new surfaces, so its own `pourbaix` would leave the others out, and
+it says so. Draw the diagram of all the rounds with `mechanet record --window LO:HI`. Collect each
+round as it finishes: the record reads the campaigns where they are, and a round copies nothing
+from the others.
+
+### What a mechanism campaign takes over
+
+A campaign for a mechanism (`generate`, or `generate --on ID` without `--coverage`) needs every
+intermediate of its cycles in itself, so it does not leave a known one out. It takes over what
+the comparable campaigns of the project computed, for each intermediate in turn:
+
+1. **A lower structure found in another start.** One relaxed from a start built as another
+   intermediate (or held there, unless its reading rests on one number) may lie lower than every
+   calculation of the intermediate itself, by more than 5 meV. Then the intermediate gets one
+   start at the positions of that structure, its atoms renamed as for the surface, and is
+   relaxed again here, which takes a few steps. Its own calculations stay where they are.
+2. **Otherwise, its own calculations are copied**, from whichever campaign holds them, each once.
+   The copy of `--from` comes first, as before.
+3. **What no campaign has gets fresh starts.**
+
+`generate` says how many intermediates start from a structure found elsewhere. The build report
+lists them with both energies, together with the calculations left behind
+(`taken_over.started_from_found`, `taken_over.not_copied`). Only campaigns that have been
+collected are read; collect them before you build. A structure that cannot be renamed is listed
+with the reason (`taken_over.not_renamed`), and the intermediate falls back to steps 2 and 3. A
+structure that only exists as a shifted copy, on other sites, is not taken over yet.
+`--build-known` takes over nothing but the copies of `--from`, as before; `--from none` takes over
+nothing at all.
+
+A copied calculation keeps the settings it was prepared with: its `plan.json` and INCARs stay as
+they ran, so that `collect` still accepts what it computed. When the new campaign differs from
+them only in tags that leave the energy surface alone (KPAR and NCORE for other nodes, NELM,
+EDIFF, ALGO, LWAVE, the starting moments, ...), `prepare` keeps the copy and says which tags
+differ; a later stage of it (04_static, 05_freq) runs with its own settings too, and the layout
+of the jobs is checked against them. Any other difference (ENCUT, say) is refused: build without
+copies (`--build-known`, or `--from none`), or restore the settings.

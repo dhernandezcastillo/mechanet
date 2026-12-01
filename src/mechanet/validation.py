@@ -99,6 +99,8 @@ def validate_campaign(campaign, registry=None):
                 k: v for k, v in expected.items() if v
             }:
                 errors.append(f"{nid}: discovered from {origin}, which has a different composition")
+        elif node.get("known_elsewhere"):
+            pass  # started or computed in another campaign of the project: not built here on purpose
         elif not node.get("state_ids"):
             warnings.append(f"{nid}: no realizable geometry (all proposed placements rejected)")
         for sid in node.get("state_ids", []):

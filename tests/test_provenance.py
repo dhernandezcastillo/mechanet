@@ -118,6 +118,59 @@ class MethodCardTests(unittest.TestCase):
         self.assertIn("from inputs/INCAR_final alone", again["frozen_card_note"])
         self.assertIn("The frozen card (schema 1) does not record what the electrons", again["frozen_card_note"])
 
+    def test_the_water_pressure_and_the_tabulated_corrections(self):
+        """Card schema 4: the thermodynamics block names both, as the analysis uses them, so that a
+        change after the first submission shows. The screening level (`pourbaix --screening`,
+        `thermo --electronic-only`, `mechanet record --window`) rests on both."""
+        campaign, config = make_campaign(self.root)
+        thermo = method_card(campaign)["thermodynamics"]
+        self.assertEqual(thermo["water_equilibrium_pressure_bar"], 0.035)  # the defaults where none is set
+        self.assertEqual(thermo["electronic_mode_corrections"], {"per_H_eV": 0.30, "per_O_eV": 0.05})
+        freeze_method_card(campaign)
+        for change in (
+            {"water_equilibrium_pressure_bar": 0.03},
+            {"electronic_mode_corrections": {"per_H_eV": 0.25, "per_O_eV": 0.05}},
+            {"electronic_mode_corrections": None},
+        ):
+            write_config(campaign, {**config, "thermodynamics": change})
+            self.assertEqual(method_card(campaign)["changed_since_first_submission"], ["thermodynamics"], change)
+        # the defaults written out, and numbers written another way, are no change
+        for same in (
+            {"water_equilibrium_pressure_bar": 0.035},
+            {"water_equilibrium_pressure_bar": None},
+            {"electronic_mode_corrections": {"per_O_eV": 0.05, "per_H_eV": 0.3}},
+            {"electronic_mode_corrections": {"per_H_eV": 0.30, "per_O_eV": 0.05}},
+        ):
+            write_config(campaign, {**config, "thermodynamics": same})
+            self.assertEqual(method_card(campaign)["changed_since_first_submission"], [], same)
+
+    def test_a_card_of_schema_3_raises_no_false_alarm_for_the_new_keys(self):
+        campaign, config = make_campaign(self.root)
+        card = method_card(campaign)
+        legacy = {
+            **card,
+            "schema_version": 3,
+            "thermodynamics": {
+                k: v
+                for k, v in card["thermodynamics"].items()
+                if k not in ("water_equilibrium_pressure_bar", "electronic_mode_corrections")
+            },
+        }
+        (campaign / "method_card.frozen.json").write_text(json.dumps(legacy))
+        again = method_card(campaign)
+        self.assertEqual(again["changed_since_first_submission"], [])
+        self.assertEqual(
+            again["frozen_card_note"],
+            "The frozen card (schema 3) does not record the water pressure or the tabulated ZPE - TS; changes of "
+            "thermodynamics.water_equilibrium_pressure_bar or thermodynamics.electronic_mode_corrections since the "
+            "first submission cannot be detected.",
+        )
+        # what it cannot see does not show, what it records still does
+        write_config(campaign, {**config, "thermodynamics": {"water_equilibrium_pressure_bar": 0.03}})
+        self.assertEqual(method_card(campaign)["changed_since_first_submission"], [])
+        write_config(campaign, {**config, "thermodynamics": {"pH": 7.0}})
+        self.assertEqual(method_card(campaign)["changed_since_first_submission"], ["thermodynamics"])
+
 
 class ElectronicStartTests(unittest.TestCase):
     """The electronic-start block of the card (schema 3): what the electrons of a calculation
@@ -137,7 +190,7 @@ class ElectronicStartTests(unittest.TestCase):
     def test_a_project_that_sets_none_of_the_keys(self):
         campaign, _ = make_campaign(self.root)
         card = method_card(campaign)
-        self.assertEqual(card["schema_version"], 3)
+        self.assertEqual(card["schema_version"], 4)
         self.assertEqual(
             card["electronic_start"],
             {
@@ -331,7 +384,7 @@ class FrozenStartTests(unittest.TestCase):
         campaign, config = make_campaign(self.root, vasp=vasp)
         frozen = freeze_method_card(campaign)
         written = frozen.read_bytes()
-        self.assertEqual(read_json(frozen)["schema_version"], 3)
+        self.assertEqual(read_json(frozen)["schema_version"], 4)
         self.assertEqual(read_json(frozen)["electronic_start"], method_card(campaign)["electronic_start"])
         card = method_card(campaign)
         self.assertEqual(card["changed_since_first_submission"], [])
@@ -371,13 +424,15 @@ class FrozenStartTests(unittest.TestCase):
         frozen.write_text(json.dumps(legacy))
         written = frozen.read_bytes()
         card = method_card(campaign)
-        self.assertEqual(card["schema_version"], 3)
+        self.assertEqual(card["schema_version"], 4)
         self.assertEqual(card["changed_since_first_submission"], [])
         self.assertEqual(
             card["frozen_card_note"],
             "The frozen card (schema 2) does not record what the electrons of a run start from; changes of "
             "vasp.restart, vasp.carried_moment_factor, vasp.magmom_by_id or vasp.magmom_default since the first "
-            "submission cannot be detected.",
+            "submission cannot be detected. The frozen card (schema 2) does not record the water pressure or the "
+            "tabulated ZPE - TS; changes of thermodynamics.water_equilibrium_pressure_bar or "
+            "thermodynamics.electronic_mode_corrections since the first submission cannot be detected.",
         )
         self.assertEqual(card["electronic_start"]["restart"], "carry")  # the card itself still says it
         # what such a card records is compared as before

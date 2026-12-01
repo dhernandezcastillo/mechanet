@@ -215,12 +215,25 @@ def _two_site_event_orders(a, b):
 class Builder:
     """Network and starting-structure builder; it is also the context handed to families."""
 
-    def __init__(self, config, output, base_dir=".", registry=None, reuse_source=False):
+    def __init__(self, config, output, base_dir=".", registry=None, reuse_source=False, known=None, structures=None):
         """``reuse_source``: read the source campaign of ``scope.surface`` (copy its finished
         calculations, start new intermediates from the relaxed surface). Only the build of a
         campaign does; a builder set up later from the campaign's config.json (to write one
-        more start, to count) must not depend on a folder that may be on another machine."""
+        more start, to count) must not depend on a folder that may be on another machine.
+
+        ``known``: {node key: what is known} of the patterns other campaigns of the project have
+        started or computed (:func:`mechanet.record.known_patterns`). Such an intermediate is
+        written to the network, marked ``known_elsewhere``, and gets no start.
+
+        ``structures``: {node key: finished structures} of the comparable campaigns of the
+        project (:func:`mechanet.record.structures_by_key`). An intermediate that has them is
+        taken over: started from a lower structure another start relaxed into, or its own
+        calculations copied (:meth:`_start_from_lower`, :meth:`_copy_from_record`)."""
         self.config = config
+        self.known = dict(known or {})
+        self.skipped_known = []
+        self.structures = dict(structures or {})
+        self.taken_over = {"copied": [], "started_from_found": [], "not_renamed": []}
         self.registry = registry or default_registry()
         self.out = Path(output).resolve()
         self.base_dir = Path(base_dir)
@@ -641,6 +654,131 @@ class Builder:
                 records[atom_id] = self._record(symbol, position)
             if parent is not None:
                 bonds.append([parent, atom_id])
+        return True
+
+    def _start_from_lower(self, node, key, family, site, occupancy, coupling, changes):
+        """Start an intermediate from the lowest structure of it that another start relaxed into.
+
+        Among the finished structures the project has of this intermediate (``self.structures``),
+        one that arrived from a start built as another intermediate, or was held there, and lies
+        lower than every one of its own calculations by more than ``mechanet select`` calls the
+        same minimum (5 meV), represents it: the intermediate gets one start at the positions of
+        that structure, its atoms renamed (:func:`mechanet.surfaces.found_positions`), as the
+        picked surface does. Its own calculations stay where they are (``not_copied``). False
+        when there is no such structure, or it cannot be renamed (``taken_over.not_renamed``).
+        """
+        from .selection import DUPLICATE_ENERGY_EV
+        from .surfaces import found_positions
+        from .vasp import STAGE_FINAL
+
+        entries = self.structures.get(key) or []
+        own = [e for e in entries if e["how"] == "own" and e["accepted"]]
+        others = [e for e in entries if e["how"] != "own" and (e["accepted"] or not e["reading_note"])]
+        if not others or (own and others[0]["energy_eV"] >= own[0]["energy_eV"] - DUPLICATE_ENERGY_EV):
+            return False
+        best = others[0]
+        where = f"{best['campaign']}/{best['state_id']}"
+        try:
+            positions = found_positions(
+                best["campaign_path"],
+                best["state_id"],
+                f"{STAGE_FINAL}/CONTCAR",
+                changes,
+                coupling,
+                registry=self.registry,
+                names=best.get("atom_names"),
+            )
+        except (OSError, ValueError) as error:
+            self.taken_over["not_renamed"].append({"node_id": node["id"], "structure": where, "reason": str(error)})
+            return False
+        found = {
+            "for": "intermediate",
+            "campaign": best["campaign"],
+            "state_id": best["state_id"],
+            "built_for": best["built_as"],
+            "energy_eV": best["energy_eV"],
+            "own_state_id": own[0]["state_id"] if own else None,
+            "own_energy_eV": own[0]["energy_eV"] if own else None,
+        }
+        saved = (self.base, self.base_coupling, self.environment, self._env_active)
+        seeded = node["id"] in self.seeded
+        # Built as if the intermediate were the surface: every site is as in that structure, so
+        # every atom is taken from it and nothing is placed anew.
+        self.base, self.base_coupling = dict(changes), (tuple(coupling) if coupling else None)
+        self.environment = {
+            "state_id": best["state_id"],
+            "campaign": best["campaign_path"],
+            "positions": {aid: np.array(xyz, dtype=float) for aid, xyz in positions.items()},
+            "binding_modes": {},
+            "found": found,
+        }
+        self._env_active = True
+        try:
+            self._build_starts(node, node["id"], family, site, occupancy, coupling, changes)
+        finally:
+            self.base, self.base_coupling, self.environment, self._env_active = saved
+        if not seeded and node["id"] in self.seeded:
+            self.seeded.remove(node["id"])
+        if not node["state_ids"]:
+            self.taken_over["not_renamed"].append(
+                {"node_id": node["id"], "structure": where, "reason": "no start could be written at its positions"}
+            )
+            return False
+        self.taken_over["started_from_found"].append(
+            {
+                "node_id": node["id"],
+                "start": node["state_ids"][0],
+                "structure": where,
+                "built_for": best["built_as"],
+                "energy_eV": best["energy_eV"],
+                "own_state_id": found["own_state_id"],
+                "own_energy_eV": found["own_energy_eV"],
+            }
+        )
+        self.not_copied += [
+            {
+                "state_id": e["state_id"],
+                "campaign": e["campaign"],
+                "reason": f"a lower structure of this intermediate was found in {where}: it starts from that one",
+            }
+            for e in own
+        ]
+        return True
+
+    def _copy_from_record(self, node, key):
+        """Copy the finished calculations of this intermediate that other campaigns of the
+        project hold (``self.structures``): those built as it that collect accepts, each once.
+        True when one was copied: the intermediate then has results and no start here."""
+        copied = []
+        for entry in self.structures.get(key) or []:
+            if entry["how"] != "own" or not entry["accepted"]:
+                continue
+            sid = entry["state_id"]
+            target = self.out / "states" / sid
+            if sid in self.states or target.exists():
+                continue  # the same start, run in another campaign as well: one copy of it is enough
+            origin = Path(entry["campaign_path"]) / "states" / sid
+            # The job script names the folder it was written for: this campaign writes its own.
+            shutil.copytree(origin, target, ignore=shutil.ignore_patterns("run_job.sh"))
+            # state.json stays as it was run; where the state comes from is written next to it.
+            record = {"campaign": entry["campaign_path"], "state_id": sid}
+            dump_json(target / "imported.json", {"schema_version": 1, **record})
+            meta = read_json(target / "state.json")
+            meta["imported_from"] = record
+            self.states[sid] = meta
+            self.state_structures[sid] = read_structure(target / "POSCAR")
+            node["state_ids"].append(sid)
+            copied.append(record)
+        if not copied:
+            return False
+        campaigns = sorted({r["campaign"] for r in copied})
+        node["imported_from"] = {
+            **({"campaign": campaigns[0]} if len(campaigns) == 1 else {"campaigns": campaigns}),
+            "state_ids": [r["state_id"] for r in copied],
+        }
+        node["geometry_status"] = "imported"
+        self.imported.append(node["id"])
+        self.taken_over["copied"].append({"node_id": node["id"], "states": copied})
         return True
 
     def _import_states(self, node, key):
@@ -2498,8 +2636,22 @@ class Builder:
                 rep["families"].append(family)
             rep["source_ids"] = sorted(set(rep["source_ids"] + node["source_ids"]))
             return node_id
+        known = self.known.get(key)
+        if known is not None:
+            # Another campaign of the project has started or computed this pattern (or a shifted
+            # copy of it): it is not built again here. The record holds its structures.
+            node.update(known_elsewhere=known, geometry_status="known_elsewhere")
+            self.skipped_known.append(node_id)
+            return node_id
+        # The surface a campaign is built on is taken as `generate --on` picked it (scope.surface).
+        on_surface = bool(self.surface_name or self.base or self.base_coupling)
+        recorded = key in self.structures and not (on_surface and key == self._surface_key)
+        if recorded and self._start_from_lower(node, key, family, site, occupancy, coupling, changes):
+            return node_id
         if self.source is not None and self._import_states(node, key):
             node["geometry_status"] = "imported"
+            return node_id
+        if recorded and self._copy_from_record(node, key):
             return node_id
         self._env_active = self.environment is not None and node_id != "ref"
         try:
@@ -2786,7 +2938,9 @@ class Builder:
                 "campaign": self.environment["campaign"],
                 "state_id": self.environment["state_id"],
                 "structure": (
-                    "the structure the surface was found in"
+                    "a lower structure of this intermediate, found in a start built as another"
+                    if found and found.get("for") == "intermediate"
+                    else "the structure the surface was found in"
                     if found
                     else "the relaxed surface"
                     if self.environment["state_id"]
@@ -3199,6 +3353,12 @@ class Builder:
             names = self.registry.core_families(self.reaction.name)
         for family in self.registry.ordered_families(names):
             family.build(self)
+        if self.skipped_known and not any(node["state_ids"] for node in self.nodes.values()):
+            raise ValueError(
+                f"Every surface of this campaign ({len(self.skipped_known)}) has been started or computed in "
+                "another campaign of the project: nothing new to build. `mechanet record` lists what is known; "
+                "--build-known builds them again"
+            )
         for c in self.cycles:
             c["geometry_complete"] = all(self.realizable(self.edges[e]["from"]) for e in c["edge_ids"])
         self._annotate_cycle_symmetry()
@@ -3436,7 +3596,9 @@ class Builder:
                 ),
             },
             "nodes_without_viable_start": [
-                n["id"] for n in self.nodes.values() if not n["state_ids"] and not n.get("computed_by")
+                n["id"]
+                for n in self.nodes.values()
+                if not n["state_ids"] and not n.get("computed_by") and not n.get("known_elsewhere")
             ],
             **self._coupled_pairs_report(),  # only where a pair of sites is coupled
             "closest_nonbonded_contacts_over_all_starts_A": dict(sorted(contacts.items())),
@@ -3461,11 +3623,34 @@ class Builder:
                 "All graph edges remain proposed until endpoint and appropriate path validation.",
             ],
         }
+        if self.structures:
+            copied = [r for entry in self.taken_over["copied"] for r in entry["states"]]
+            report["taken_over"] = {
+                # what other campaigns of the project computed, taken over here
+                "copied_states": len(copied),
+                "copied_intermediates": len(self.taken_over["copied"]),
+                "copied_from": sorted({Path(r["campaign"]).name for r in copied}),
+                "started_from_found": self.taken_over["started_from_found"],
+                # the own calculations of those intermediates, left where they are
+                "not_copied": [e for e in self.not_copied if "of this intermediate" in e.get("reason", "")],
+                "not_renamed": self.taken_over["not_renamed"],
+            }
+        if self.skipped_known:
+            how = [self.nodes[n]["known_elsewhere"]["how"] for n in self.skipped_known]
+            report["known_elsewhere"] = {
+                # the patterns other campaigns of the project started or computed: not built here
+                "intermediates": len(self.skipped_known),
+                **{key: how.count(key) for key in ("observed", "running", "elsewhere")},
+                "node_ids": list(self.skipped_known),
+            }
         if self.surface_node is not None:
             report["surface"] = {
                 **self._surface_record(),
                 "imported_nodes": len(self.imported),
                 "imported_states": sum(1 for s in self.states.values() if s.get("imported_from")),
+                "imported_from_campaigns": sorted(
+                    {Path(s["imported_from"]["campaign"]).name for s in self.states.values() if s.get("imported_from")}
+                ),
                 "not_copied": self.not_copied,
                 "nodes_started_from_the_relaxed_surface": len(self.seeded) if self._relaxed_surface() else 0,
                 "relaxed_surface_state": self._relaxed_surface(),
@@ -3727,6 +3912,14 @@ class Builder:
             "source_campaign": str(self.source) if self.source else None,
         }
 
+    def write_seed(self, dest):
+        """Write the slab as the campaign keeps it (inputs/seed.vasp): the slab file with the fixed
+        atoms of the campaign."""
+        src = self.input_paths["seed"]
+        structure = read_structure(src)
+        structure.mobile = self.seed.mobile.copy()
+        write_poscar(dest, structure, comment=f"mechanet seed; original in inputs/original/{src.name}")
+
     def _copy_inputs(self):
         """Copy every input into <campaign>/inputs and point the campaign config at the copies."""
         names = {
@@ -3742,13 +3935,16 @@ class Builder:
             if key not in names or not src.is_file():
                 continue
             dest = self.out / "inputs" / names[key]
-            if key in ("seed", "frequency_mask"):
+            if key == "seed":
                 originals.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, originals / src.name)
-                structure = read_structure(src)
-                if key == "seed":
-                    structure.mobile = self.seed.mobile.copy()
-                write_poscar(dest, structure, comment=f"mechanet {key}; original in inputs/original/{src.name}")
+                self.write_seed(dest)
+            elif key == "frequency_mask":
+                originals.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, originals / src.name)
+                write_poscar(
+                    dest, read_structure(src), comment=f"mechanet {key}; original in inputs/original/{src.name}"
+                )
             else:
                 shutil.copy2(src, dest)
             hashes[key] = {
@@ -3787,12 +3983,14 @@ class Builder:
         return hashes
 
 
-def build(config, out_dir, base_dir=".", families=None, registry=None):
+def build(config, out_dir, base_dir=".", families=None, registry=None, known=None, structures=None):
     """Build a fresh campaign; refuse to write into a non-empty directory.
 
     A build that stops partway (a mistake in a family, Ctrl+C) removes what it wrote, so that the
     folder is as it was before, missing or empty, and the next build can use it. Nothing else can
-    be in it: a folder that holds anything is refused before the build starts.
+    be in it: a folder that holds anything is refused before the build starts. ``known``: the
+    patterns other campaigns of the project have started or computed, left out; ``structures``:
+    their finished structures, taken over (:class:`Builder`).
     """
     out = Path(out_dir)
     if out.exists() and any(out.iterdir()):
@@ -3805,7 +4003,7 @@ def build(config, out_dir, base_dir=".", families=None, registry=None):
         config = json.loads(json.dumps(config))
         config.setdefault("scope", {})["families"] = list(families)
     try:
-        return Builder(config, out, base_dir, registry, reuse_source=True).finish()
+        return Builder(config, out, base_dir, registry, reuse_source=True, known=known, structures=structures).finish()
     except BaseException:
         _remove_partial_build(out, existed)
         raise

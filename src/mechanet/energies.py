@@ -17,7 +17,14 @@ from .fileio import _load, _write
 from .plugins import campaign_registry
 from .reactions import BUILTIN_SPECIES, clean, electrons as vector_electrons, SPECIES
 from .results import read_incar
-from .thermo import DOWNHILL_TOLERANCE_EV, reservoir_chemical_potentials, validate_network, vector_free_energy
+from .thermo import (
+    DOWNHILL_TOLERANCE_EV,
+    SCREENING_CORRECTIONS,
+    WATER_EQUILIBRIUM_PRESSURE_BAR,
+    reservoir_chemical_potentials,
+    validate_network,
+    vector_free_energy,
+)
 from .vasp import (
     CARRY_STAGES,
     central_mode,
@@ -388,7 +395,9 @@ def energy_inputs(
     refs_path = Path(references_path)
     refs = read_reference_file(refs_path)
     if water_equilibrium_pressure_bar is None:
-        water_equilibrium_pressure_bar = thermo_cfg.get("water_equilibrium_pressure_bar", 0.035)
+        water_equilibrium_pressure_bar = thermo_cfg.get(
+            "water_equilibrium_pressure_bar", WATER_EQUILIBRIUM_PRESSURE_BAR
+        )
     reservoirs = reservoir_chemical_potentials(
         refs,
         settings["temperature_K"],
@@ -396,9 +405,7 @@ def energy_inputs(
         needed=tuple(sorted(needed)),
     )
     corrections = (
-        None
-        if include_vibrations
-        else thermo_cfg.get("electronic_mode_corrections", {"per_H_eV": 0.30, "per_O_eV": 0.05})
+        None if include_vibrations else thermo_cfg.get("electronic_mode_corrections", dict(SCREENING_CORRECTIONS))
     )
     if corrections and abs(float(settings["temperature_K"]) - 298.15) > 0.5:
         reservoirs.setdefault("warnings", []).append(

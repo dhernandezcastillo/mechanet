@@ -38,6 +38,9 @@ EV_PER_J_MOL = 1.0 / 96485.33212
 STANDARD_TEMPERATURE_K = 298.15
 TEMPERATURE_TOLERANCE_K = 0.5
 WATER_EQUILIBRIUM_PRESSURE_BAR = 0.035  # CHE convention at 298.15 K [Norskov 2004]
+# Tabulated ZPE - TS per added atom at 298.15 K: the screening level without frequencies
+# (thermodynamics.electronic_mode_corrections).
+SCREENING_CORRECTIONS = {"per_H_eV": 0.30, "per_O_eV": 0.05}
 # Free energy of 2 H2O(l) -> O2 + 2 H2 from tabulated standard enthalpies and entropies
 # (571.66 kJ/mol, 326.61 J/mol/K): 4.916 eV at 298.15 K, used only to estimate other temperatures.
 WATER_SPLITTING_DH_EV = 571.66e3 * EV_PER_J_MOL
