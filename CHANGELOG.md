@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0a2 (2026-12-01)
+
+What a project has computed, in one place, and used: `mechanet record` files every finished
+relaxation of every campaign once and draws one surface Pourbaix diagram from all of them; a
+coverage computed in rounds builds only the surfaces no campaign has started; a campaign for a
+mechanism takes over the structures the project already holds. Still an alpha: commands,
+settings and file formats may change before 0.2.0.
 
 - **What a project has computed: `mechanet record`.** It reads every campaign of a project and
   files every finished relaxation once:
@@ -70,6 +76,8 @@
   `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`
   are in its `thermodynamics` block, so a change of either after the first submission shows. A
   card frozen by an older MechaNet is compared without them, with a note.
+- Installation from the repository, until MechaNet is on PyPI:
+  `pip install "mechanet[plots] @ git+https://github.com/dhernandezcastillo/mechanet.git@v0.2.0a2"`.
 
 ## 0.2.0a1 (2026-11-28)
 

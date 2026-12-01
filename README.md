@@ -21,7 +21,7 @@ network.
 ## Install
 
 ```bash
-pip install "mechanet[plots] @ git+https://github.com/dhernandezcastillo/mechanet.git@v0.2.0a1"
+pip install "mechanet[plots] @ git+https://github.com/dhernandezcastillo/mechanet.git@v0.2.0a2"
 ```
 
 MechaNet needs Python 3.10 or newer. VASP and its PAW datasets are not part of it: the

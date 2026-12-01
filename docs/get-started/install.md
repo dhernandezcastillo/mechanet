@@ -19,7 +19,7 @@ $ pip install "mechanet[plots]"
 Until the first release is on PyPI, install it from the repository, at the tag of a version:
 
 ```bash
-$ pip install "mechanet[plots] @ git+https://github.com/dhernandezcastillo/mechanet.git@v0.2.0a1"
+$ pip install "mechanet[plots] @ git+https://github.com/dhernandezcastillo/mechanet.git@v0.2.0a2"
 ```
 
 MechaNet brings numpy, ase, spglib, networkx and pyyaml. It is tested with Python 3.10 to 3.13

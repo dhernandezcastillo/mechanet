@@ -35,6 +35,7 @@ PREFIX = "public_surface_"
 # Every version, with the number of its commands.
 VERSIONS = {
     "0.2.0a1": 29,
+    "0.2.0a2": 30,
 }
 PLAIN = (str, int, float, bool, tuple, list, dict, set, frozenset, type(None))
 
