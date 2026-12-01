@@ -832,9 +832,27 @@ def cmd_prepare(args, registry):
         + _table(result["prepared"][:10], ["state_id", "potcar_ready"])
         + (f"\n... {result['count'] - 10} more" if result["count"] > 10 else "")
         + (f"\nNOTE: {result['note']}" if result.get("note") else "")
+        + _kept_copies_text(result.get("copies_kept") or [])
         + "".join(f"\nWARNING: {w}" for w in result.get("warnings") or [])
     )
+    if result.get("copies_kept"):
+        out["copies_kept"] = result["copies_kept"]
     return out, text
+
+
+def _kept_copies_text(kept):
+    """The copied calculations prepare kept with the settings they were prepared with, in one line."""
+    if not kept:
+        return ""
+    tags = sorted({tag for entry in kept for tag in entry["tags"]})
+    return (
+        f"\nNOTE: {len(kept)} copied {_plural(len(kept), 'calculation keeps', 'calculations keep')} the settings "
+        f"{_plural(len(kept), 'it was', 'they were')} prepared with. "
+        f"{_plural(len(kept), 'It differs', 'They differ')} from this campaign's only in "
+        + (", ".join(tags) or "what follows from such tags")
+        + ", which leave the energy surface alone, so the energies compare; a later stage of "
+        f"{_plural(len(kept), 'it', 'them')} runs with those settings (plan.json of each)."
+    )
 
 
 def cmd_submit(args, registry):

@@ -53,6 +53,14 @@
   from whichever campaign holds them. The build report says what was taken over
   (`taken_over`); `--build-known` takes over nothing but the copies of `--from`.
 
+- **`prepare` keeps a copied calculation that differs from its campaign only in tags that leave
+  the energy surface alone** (KPAR, NCORE, NELM, EDIFF, ALGO, LWAVE, MAGMOM, ...; the set of
+  `vasp.ENERGY_SURFACE_FREE_TAGS`, which the record uses too). Before, any difference refused it,
+  so that a campaign on a surface could not reuse the calculations of the coverage once the
+  parallelization changed. The copy keeps its `plan.json` and INCARs, a later stage of it runs
+  with them, and `prepare` names the tags that differ (`copies_kept`). Any other difference is
+  still refused.
+
 - **The method card names the water pressure and the tabulated corrections (card schema 4).**
   `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`
   are in its `thermodynamics` block, so a change of either after the first submission shows. A

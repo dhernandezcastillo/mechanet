@@ -72,9 +72,6 @@ _DECIDED = {"assigned_by_explicit_review", "accepted_by_explicit_review"}
 # Input files whose content must agree for two campaigns' energies to be compared (with the
 # INCAR of the relaxation as it runs, see comparable_inputs), and their names in the reports.
 _INPUT_FILES = {"seed.vasp": "slab file", "KPOINTS": "KPOINTS"}
-# Besides the tags of vasp.FINAL_HAMILTONIAN_FREE_TAGS (parallelization, convergence, output),
-# the starting moments: they choose where a relaxation starts, not the energy surface.
-_STARTING_TAGS = frozenset({"MAGMOM"})
 
 
 def project_campaigns(project_dir):
@@ -120,10 +117,9 @@ def _energy_tags(values):
     (vasp.FINAL_HAMILTONIAN_FREE_TAGS: parallelization such as KPAR and NCORE, convergence such as
     NELM and EDIFF, the algorithm, output) and the starting moments."""
     from .references import _tag_value
-    from .vasp import FINAL_HAMILTONIAN_FREE_TAGS
+    from .vasp import ENERGY_SURFACE_FREE_TAGS
 
-    skip = FINAL_HAMILTONIAN_FREE_TAGS | _STARTING_TAGS
-    return {tag: _tag_value(value, tag) for tag, value in sorted(values.items()) if tag not in skip}
+    return {tag: _tag_value(value, tag) for tag, value in sorted(values.items()) if tag not in ENERGY_SURFACE_FREE_TAGS}
 
 
 def _hamiltonian(config):

@@ -366,7 +366,9 @@ the finished calculations from any campaign of the same project (`--from none` u
 an ID is then still read from the coverage campaign, for its pattern only).
 A campaign built from another slab file, or run with other INCAR or KPOINTS files, is
 refused: its energies would not be comparable. Other `vasp` or `frequency` settings in
-project.yaml are noticed when the copied calculations are prepared, and `prepare` says so.
+project.yaml are noticed when the copied calculations are prepared: `prepare` refuses a copy
+prepared with other settings, unless they differ only in tags that leave the energy surface
+alone ([see below](#what-a-mechanism-campaign-takes-over)).
 
 ### A second pass around a surface
 
@@ -542,6 +544,10 @@ with the reason (`taken_over.not_renamed`), and the intermediate falls back to s
 structure that only exists as a shifted copy, on other sites, is not taken over yet.
 `--build-known` takes over nothing but the copies of `--from`, as before; so does `--from none`.
 
-A copied calculation keeps the settings it was prepared with, and `prepare` refuses it when the
-new campaign has others, also when only KPAR or NCORE changed. Keep the parallelization of the
-campaigns you copy from, or build without copies (`--build-known`, or `--from none`).
+A copied calculation keeps the settings it was prepared with: its `plan.json` and INCARs stay as
+they ran, so that `collect` still accepts what it computed. When the new campaign differs from
+them only in tags that leave the energy surface alone (KPAR and NCORE for other nodes, NELM,
+EDIFF, ALGO, LWAVE, the starting moments, ...), `prepare` keeps the copy and says which tags
+differ; a later stage of it (04_static, 05_freq) runs with its own settings too, and the layout
+of the jobs is checked against them. Any other difference (ENCUT, say) is refused: build without
+copies (`--build-known`, or `--from none`), or restore the settings.

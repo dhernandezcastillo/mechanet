@@ -152,6 +152,10 @@ FINAL_HAMILTONIAN_FREE_TAGS = frozenset(
         "KBLOCK",
     }
 )
+# Tags that leave the energy surface of a relaxation alone: those above and the starting moments,
+# which choose where it starts. Two campaigns that differ only in them compare (mechanet record), and
+# prepare keeps a copied calculation that differs from its campaign only in them.
+ENERGY_SURFACE_FREE_TAGS = FINAL_HAMILTONIAN_FREE_TAGS | frozenset({"MAGMOM"})
 F_ELEMENTS = frozenset("La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Ac Th Pa U Np Pu Am Cm".split())
 RESTART_MODES = ("fresh", "carry")
 # The stages vasp.restart acts on. The later stages continue a density by protocol (RESTART_SOURCE).

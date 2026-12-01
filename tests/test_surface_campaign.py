@@ -1032,6 +1032,76 @@ class PartialSourceTests(unittest.TestCase):
         self.assertIn("prepared with other settings", err)
         self.assertIn("--from none", err)
 
+    def test_kept_copies_differ_only_in_parallelization(self):
+        """KPAR and NCORE for other nodes, set after the coverage ran: the copied calculations keep the
+        settings they were prepared with, and prepare says so, while a new start gets the new ones. A
+        later stage of a copy runs with its own settings, and collect still accepts what it ran."""
+        changed = {**self.data, "vasp": {**self.data["vasp"], "common_overrides": {"KPAR": 2, "NCORE": 2}}}
+        (self.project / "project.yaml").write_text(yaml.safe_dump(changed, sort_keys=False))
+        campaign = self.tmp / "other_nodes"
+        code, _, err = run("generate", self.project, "--on", self.node_id, "--out", campaign)
+        self.assertEqual(code, 0, err)
+        copies = sorted(path.parent.name for path in campaign.glob("states/*/imported.json"))
+        self.assertTrue(copies)
+        plans = {sid: (campaign / "states" / sid / "plan.json").read_bytes() for sid in copies}
+        code, out, err = run("--json", "prepare", campaign)
+        self.assertEqual(code, 0, err)
+        kept = json.loads(out)["copies_kept"]
+        self.assertEqual(sorted(entry["state_id"] for entry in kept), copies)
+        self.assertTrue(all(entry["tags"] == ["KPAR", "NCORE"] for entry in kept), kept)
+        for sid in copies:  # the plan each copy ran under is untouched
+            self.assertEqual((campaign / "states" / sid / "plan.json").read_bytes(), plans[sid])
+        new = next(
+            path.parent for path in sorted(campaign.glob("states/*/plan.json")) if path.parent.name not in copies
+        )
+        values = read_json(new / "plan.json")["stages"]["02_final"]["values"]
+        self.assertEqual((values["KPAR"], values["NCORE"]), ("2", "2"))
+        code, text, _ = run("prepare", campaign)
+        self.assertEqual(code, 0)
+        self.assertIn("the settings they were prepared with" if len(copies) > 1 else "the settings it was", text)
+        self.assertIn("KPAR, NCORE, which leave the energy surface alone", text)
+        # a later stage of a copy runs with its own settings; collect still accepts the relaxation
+        state = campaign / "states" / copies[0]
+        self.assertEqual(run_state(state, through="static", execute=True)["status"], "complete")
+        static = (state / "04_static" / "INCAR").read_text()
+        self.assertNotRegex(static, r"(?m)^\s*KPAR\s*=\s*2\b")
+        self.assertEqual(run("collect", campaign)[0], 0)
+        rows = {row["state_id"]: row for row in read_json(campaign / "analysis" / "states.json")["states"]}
+        self.assertTrue(rows[copies[0]]["final_valid"], rows[copies[0]]["final_exclusion_reasons"])
+        self.assertFalse(
+            [r for r in rows[copies[0]]["electronic_exclusion_reasons"] if "plan" in r or "hash" in r],
+            rows[copies[0]]["electronic_exclusion_reasons"],
+        )
+
+
+class FreeDifferencesTests(unittest.TestCase):
+    """When prepare keeps a copied calculation: its plan and this campaign's differ in nothing but tags
+    that leave the energy surface alone (and what follows from them)."""
+
+    @staticmethod
+    def plan(**values):
+        stage = {"stage": "02_final", "values": {"ENCUT": "500", "ISPIN": "2", **values}, "species": ["Ru", "O"]}
+        return {"schema_version": 2, "state_id": "s", "kpoints_sha256": "k", "stages": {"02_final": stage}}
+
+    def test_parallelization_convergence_and_moments_only(self):
+        from mechanet.runner import _free_differences
+
+        base = self.plan(KPAR="4", NCORE="8")
+        self.assertEqual(_free_differences(base, self.plan(KPAR="2", NCORE="16")), ["KPAR", "NCORE"])
+        self.assertEqual(
+            _free_differences(base, self.plan(NELM="200", MAGMOM="4*1")), ["KPAR", "MAGMOM", "NCORE", "NELM"]
+        )
+        self.assertEqual(_free_differences(self.plan(), self.plan(ENCUT="500.0")), [])  # the same number
+        derived = self.plan(KPAR="4", NCORE="8")
+        derived["stages"]["02_final"].update(notes=["NCORE runtime override"], template_sha256="other")
+        self.assertEqual(_free_differences(base, derived), [])
+        # anything else is no copy to keep
+        self.assertIsNone(_free_differences(base, self.plan(KPAR="4", NCORE="8", ENCUT="520")))
+        self.assertIsNone(_free_differences(base, {**self.plan(KPAR="4", NCORE="8"), "carried_moment_factor": 1.2}))
+        other = self.plan(KPAR="4", NCORE="8")
+        other["stages"]["02_final"]["species"] = ["O", "Ru"]
+        self.assertIsNone(_free_differences(base, other))
+
 
 if __name__ == "__main__":
     unittest.main()

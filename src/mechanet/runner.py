@@ -254,13 +254,12 @@ def prepare(campaign, selection=None, with_potcars=False, limit=None):
     kpoints = campaign / "inputs" / "KPOINTS"
     if not kpoints.is_file():
         raise FileNotFoundError(kpoints)
-    prepared, layout = [], []
+    prepared, layout, kept = [], [], []
     sbatch = config.get("scheduler") or {}
     cluster_ready = bool((sbatch.get("sbatch") or {}).get("time") or sbatch.get("walltime"))
     for state_dir in state_directories(campaign, selection, limit):
         meta = _state_validation(state_dir, config)
         specs = {name: stage_settings(campaign, meta, name, config) for name in protocol_stages(mode)}
-        layout += [w for w in layout_warnings(config, specs) if w not in layout]
         plan = {
             "schema_version": 2,
             "state_id": meta["id"],
@@ -303,7 +302,9 @@ def prepare(campaign, selection=None, with_potcars=False, limit=None):
                     "that carried the electronic state and from runs that started fresh are not mixed. Restore "
                     "the setting, or use a new campaign for the other protocol"
                 )
-            if (state_dir / "imported.json").is_file():
+            copied = (state_dir / "imported.json").is_file()
+            tags = _free_differences(read_json(existing), plan) if copied else None
+            if copied and tags is None:
                 origin = read_json(state_dir / "imported.json").get("campaign")
                 raise ValueError(
                     f"{state_dir.name} was copied from {origin}, which was prepared with other settings than "
@@ -312,6 +313,17 @@ def prepare(campaign, selection=None, with_potcars=False, limit=None):
                     "the campaign again, or build it without the finished calculations (`mechanet generate --on "
                     "SURFACE --from none`)"
                 )
+        else:
+            tags = None
+        if tags is not None:
+            # A copied calculation that differs from this campaign only in tags that leave the energy
+            # surface alone (KPAR, NCORE, NELM, ...): its energies compare. It keeps the plan and the
+            # INCARs it was prepared with, so that what it ran stays valid; a later stage of it runs
+            # with them too.
+            plan = read_json(existing)
+            specs = plan["stages"]
+            kept.append({"state_id": meta["id"], "tags": tags})
+        elif existing.exists() and _comparable_plan(read_json(existing)) != _comparable_plan(plan):
             earlier = factor
             with contextlib.suppress(OSError, ValueError):
                 earlier = plan_moment_factor(read_json(existing))
@@ -335,6 +347,8 @@ def prepare(campaign, selection=None, with_potcars=False, limit=None):
             raise ValueError(
                 f"Prepared protocol changed for {state_dir.name}; use a new campaign to preserve provenance"
             )
+        # the layout of the jobs against the INCARs each state runs with (a kept copy: its own)
+        layout += [w for w in layout_warnings(config, specs) if w not in layout]
         if not existing.exists():
             write_json(existing, plan)
         potential = provenance = None
@@ -389,6 +403,9 @@ def prepare(campaign, selection=None, with_potcars=False, limit=None):
             }
         )
     result = {"prepared": prepared, "count": len(prepared), "submitted": False}
+    if kept:
+        # copied calculations kept with the settings they were prepared with (see above)
+        result["copies_kept"] = kept
     if layout:
         result["warnings"] = layout
     if not cluster_ready:
@@ -1338,6 +1355,38 @@ def _archive_for_relaunch(run, folder, relaxation, info):
     return continuation
 
 
+def _free_differences(prepared, plan):
+    """The INCAR tags in which a state's prepared plan and the plan of this campaign differ, when
+    they differ in nothing but tags that leave the energy surface alone (vasp.ENERGY_SURFACE_FREE_TAGS:
+    KPAR, NCORE, NELM, EDIFF, ALGO, LWAVE, MAGMOM, ...) and what follows from those: the overrides
+    and notes of a stage, and the hash of its template file. Other tags are compared by value (500
+    and 500.0 agree). None when the plans differ in anything else."""
+    from .references import _tag_value
+    from .vasp import ENERGY_SURFACE_FREE_TAGS
+
+    old, new = _comparable_plan(prepared), _comparable_plan(plan)
+    if {k: v for k, v in old.items() if k != "stages"} != {k: v for k, v in new.items() if k != "stages"}:
+        return None
+    if not isinstance(old.get("stages"), dict) or set(old["stages"]) != set(new.get("stages") or {}):
+        return None
+    derived = ("values", "overrides", "notes", "template_sha256")
+    tags = set()
+    for name, mine in new["stages"].items():
+        theirs = old["stages"][name]
+        if not isinstance(theirs, dict) or {k: v for k, v in mine.items() if k not in derived} != {
+            k: v for k, v in theirs.items() if k not in derived
+        }:
+            return None
+        a, b = mine.get("values") or {}, theirs.get("values") or {}
+        for tag in set(a) | set(b):
+            if tag in ENERGY_SURFACE_FREE_TAGS:
+                if a.get(tag) != b.get(tag):
+                    tags.add(tag)
+            elif _tag_value(a.get(tag), tag) != _tag_value(b.get(tag), tag):
+                return None
+    return sorted(tags)
+
+
 def _comparable_plan(plan):
     """A plan as prepare compares it with the one a state was prepared with: without its own hash,
     and without the MPI layout warning that older plans carried among the
@@ -1529,8 +1578,18 @@ def _first_loop_check(run, folder):
 
 def _prepared_incar(run, stage):
     """The INCAR text prepare writes for a stage of this state: its tags in the order of the
-    templates (plan.json keeps the same tags, sorted)."""
-    return render_incar(stage_settings(run.campaign, run.meta, stage, run.config)["values"])
+    templates (plan.json keeps the same tags, sorted).
+
+    A copied calculation that prepare kept with the settings it was prepared with (they differ from
+    those of this campaign only in tags that leave the energy surface alone, such as KPAR) runs
+    with those, the values of its plan.json, so that its INCARs agree with its plan."""
+    values = stage_settings(run.campaign, run.meta, stage, run.config)["values"]
+    planned = ((run.plan.get("stages") or {}).get(stage) or {}).get("values")
+    if planned and planned != values and (Path(run.state_dir) / "imported.json").is_file():
+        kept = {tag: planned[tag] for tag in values if tag in planned}
+        kept.update({tag: value for tag, value in planned.items() if tag not in kept})
+        values = kept
+    return render_incar(values)
 
 
 def _carry_source(run, stage, folder, continuation):
