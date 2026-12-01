@@ -828,8 +828,9 @@ def generate(
     ``known`` and ``known_sources`` when the caller has them already, from :func:`known_surfaces`).
     Any other campaign takes over what the comparable campaigns computed: an intermediate is
     started from a lower structure another start relaxed into, or its calculations are copied
-    (:func:`mechanet.record.structures_by_key`). ``build_known`` does neither, as before; so does
-    ``source="none"``.
+    (:func:`mechanet.record.structures_by_key`). ``build_known`` does neither, as before.
+    ``source="none"`` takes nothing over in a campaign for a mechanism; a coverage campaign still
+    leaves the known surfaces out.
     """
     from .builder import build
 

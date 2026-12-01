@@ -204,10 +204,11 @@ by the place each one holds in it ([surface first](../user-guide/surface-first.m
 
 The reading above says which intermediate a relaxed structure is: which adsorbate sits on which
 site. It does not say whether two structures of one intermediate are the same structure. Two
-starts of one intermediate can end in different minima. The water and hydroxyls may be
-hydrogen-bonded another way, an adsorbate may point another way, or the relaxation may have found
-another magnetic solution, with an extra charge on another metal. The energies of such minima can
-differ by tenths of an eV. An intermediate therefore takes the energy of its lowest structure
+starts of one intermediate can end in different minima. If the surface holds water molecules or
+hydroxyls, they can end in different hydrogen-bond networks. An adsorbate can point another way.
+On a magnetic surface, the relaxation can find another magnetic solution, for example one in
+which an unpaired electron sits on another metal atom. Such minima can differ in energy by tenths
+of an eV. An intermediate therefore takes the energy of its lowest structure
 (`mechanet pourbaix`, `select`, `thermo`), and the others are minima of the same intermediate,
 not repeats.
 
@@ -219,8 +220,9 @@ Two structures of one intermediate are the same minimum only when all three of t
   places still match.
 * their local moments: each within `analysis.moment_change_muB` (0.5 μB).
 
-One criterion alone is not enough. Two minima can lie within a meV of each other with their
-waters arranged differently. Two others can carry the same moments and lie tenths of an eV apart.
+No single criterion is enough. Two different minima can lie within a few meV of each other, for
+example when molecules held only by hydrogen bonds settle in two arrangements of nearly the same
+energy. And two minima with the same local moments can still lie tenths of an eV apart.
 
 `mechanet select` merges such repeats before the frequencies. `mechanet record` files every
 finished structure of every campaign of a project this way
@@ -232,9 +234,10 @@ finished structure of every campaign of a project this way
 A finished structure is a new pattern, a new minimum of a known pattern, or a repeat of a minimum already found.
 ```
 
-The three limits are choices. Between two relaxations that reach the same minimum, a loosely
-bound water can still move by more than 0.1 Å, which the geometry test then calls a new minimum.
-The record therefore keeps the three numbers of every comparison, not only the verdict.
+The three limits are choices. If the surface holds a weakly bound molecule, such as a water
+molecule held only by hydrogen bonds, two relaxations that reach the same minimum can still leave
+it more than 0.1 Å apart, and the geometry test then counts two minima. The record therefore
+keeps the three numbers of every comparison, not only the verdict.
 
 ## No bound minimum
 

@@ -542,7 +542,8 @@ lists them with both energies, together with the calculations left behind
 collected are read; collect them before you build. A structure that cannot be renamed is listed
 with the reason (`taken_over.not_renamed`), and the intermediate falls back to steps 2 and 3. A
 structure that only exists as a shifted copy, on other sites, is not taken over yet.
-`--build-known` takes over nothing but the copies of `--from`, as before; so does `--from none`.
+`--build-known` takes over nothing but the copies of `--from`, as before; `--from none` takes over
+nothing at all.
 
 A copied calculation keeps the settings it was prepared with: its `plan.json` and INCARs stay as
 they ran, so that `collect` still accepts what it computed. When the new campaign differs from
