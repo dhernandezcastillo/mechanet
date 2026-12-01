@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -2185,12 +2186,40 @@ def _order_command_list(subparsers):
     actions.sort(key=lambda action: rank.get(getattr(action, "dest", None), len(rank)))
 
 
+# A value that is a range or a list and starts with a minus sign: -0.2:0.2, -0.5,0,0.5.
+NEGATIVE_RANGE = re.compile(r"^-(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?[:,]")
+
+
+def negative_values_joined(parser, argv):
+    """``argv`` with each range or list that starts with a minus sign joined to the option it is the
+    value of: ``--window -0.2:0.2`` becomes ``--window=-0.2:0.2``. Python before 3.14 reads such a
+    value as an option of its own and stops with "expected one argument". A lone negative number
+    is read right by every version and stays as it is, and so does the value of an option that
+    takes none."""
+    out, chain = [], [parser]
+    for token in argv:
+        subcommands = next((a for a in chain[-1]._actions if isinstance(a, argparse._SubParsersAction)), None)
+        if subcommands is not None and token in subcommands.choices:
+            chain.append(subcommands.choices[token])
+        previous = out[-1] if out else ""
+        if NEGATIVE_RANGE.match(token) and previous.startswith("--") and "=" not in previous:
+            action = next(
+                (p._option_string_actions[previous] for p in reversed(chain) if previous in p._option_string_actions),
+                None,
+            )
+            if action is not None and action.nargs != 0:
+                out[-1] = f"{previous}={token}"
+                continue
+        out.append(token)
+    return out
+
+
 def main(argv=None):
     from .plugins import default_registry
 
     registry = default_registry()
     parser = build_parser(registry)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(negative_values_joined(parser, sys.argv[1:] if argv is None else [str(a) for a in argv]))
     args.output_json = args.json_global or getattr(args, "json", None) is True
     show_traceback = args.traceback_global or getattr(args, "traceback", None) is True
     if getattr(args, "handler", None) is None:

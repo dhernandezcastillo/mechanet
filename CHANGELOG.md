@@ -61,6 +61,11 @@
   with them, and `prepare` names the tags that differ (`copies_kept`). Any other difference is
   still refused.
 
+- **A range that starts with a minus sign is read as the value of its option** on every Python
+  version: `--window -0.2:0.2`, `--potential -0.5:2.5`, `--at-potential -0.2,0,0.2`. Before
+  Python 3.14 such a value was taken for an option, and the command stopped with "expected one
+  argument" (`--window=-0.2:0.2` worked).
+
 - **The method card names the water pressure and the tabulated corrections (card schema 4).**
   `thermodynamics.water_equilibrium_pressure_bar` and `thermodynamics.electronic_mode_corrections`
   are in its `thermodynamics` block, so a change of either after the first submission shows. A

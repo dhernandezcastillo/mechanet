@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 import yaml
 
-from mechanet.cli import main
+from mechanet.cli import build_parser, main, negative_values_joined
+from mechanet.plugins import default_registry
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 JOB = """#!/bin/bash
@@ -304,6 +305,34 @@ class SubmitTextTests(unittest.TestCase):
         self.assertNotIn("{", text)
         text = _submit_text({**result, "refill": one}, Namespace(execute=True, refill=True))
         self.assertIn("refill: on for 1 state through final, job cap 4;", text)
+
+
+class NegativeValuesTests(unittest.TestCase):
+    """A range or a list that starts with a minus sign is the value of its option on every Python
+    version (before 3.14 argparse read `--window -0.2:0.2` as two options)."""
+
+    def setUp(self):
+        self.parser = build_parser(default_registry())
+
+    def test_ranges_and_lists_join_their_option(self):
+        argv = ["--json", "pourbaix", "c", "--window", "-0.2:0.2", "--potential", "-0.5:2.5"]
+        argv += ["--at-potential", "-0.2,0,0.2", "--margin", "0.1", "--scale", "RHE"]
+        self.assertEqual(
+            negative_values_joined(self.parser, argv),
+            ["--json", "pourbaix", "c", "--window=-0.2:0.2", "--potential=-0.5:2.5"]
+            + ["--at-potential=-0.2,0,0.2", "--margin", "0.1", "--scale", "RHE"],
+        )
+        args = self.parser.parse_args(negative_values_joined(self.parser, ["record", "--window", "-0.2:0.2"]))
+        self.assertEqual((args.window, args.potential), ("-0.2:0.2", "-0.5:2.5"))
+
+    def test_everything_else_stays_as_it_is(self):
+        for argv in (
+            ["pourbaix", "c", "--screening", "-0.2:0.2"],  # a flag takes no value
+            ["pourbaix", "c", "--margin", "-0.1"],  # a lone negative number is read right anyway
+            ["pourbaix", "c", "--window=-0.2:0.2"],  # already joined
+            ["pourbaix", "c", "--window", "1.0:1.8"],
+        ):
+            self.assertEqual(negative_values_joined(self.parser, argv), argv)
 
 
 if __name__ == "__main__":
