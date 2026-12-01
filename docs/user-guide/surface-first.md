@@ -226,7 +226,7 @@ mechanet generate --on n_m0038OH_m0046OH_69d918
 ```text
 campaign: ruo2/on_n_m0038OH_m0046OH_69d918
   on the surface n_m0038OH_m0046OH_69d918: terminal 2 OH | bridge 2 O (n_m0038OH_m0046OH_69d918)
-  10 finished calculations of 9 intermediates copied from ruo2/coverage; 5 new intermediates start from the relaxed surface (n_m0038OH_m0046OH_69d918__v1)
+  10 finished calculations of 9 intermediates copied from coverage; 5 new intermediates start from the relaxed surface (n_m0038OH_m0046OH_69d918__v1)
   candidate nodes: 25
   ...
 ```

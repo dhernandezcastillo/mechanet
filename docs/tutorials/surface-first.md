@@ -229,7 +229,7 @@ $ mechanet generate --on n_m0038OH_m0046OH_69d918
 ```text
 campaign: .../ruo2/on_n_m0038OH_m0046OH_69d918
   on the surface n_m0038OH_m0046OH_69d918: terminal 2 OH | bridge 2 O (n_m0038OH_m0046OH_69d918)
-  5 finished calculations of 4 intermediates copied from .../ruo2/coverage; 2 new intermediates start from the relaxed surface (n_m0038OH_m0046OH_69d918__v1)
+  5 finished calculations of 4 intermediates copied from coverage; 2 new intermediates start from the relaxed surface (n_m0038OH_m0046OH_69d918__v1)
   candidate nodes: 10
   computed nodes: 6
   symmetry equivalent nodes: 4
