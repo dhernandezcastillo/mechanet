@@ -360,6 +360,18 @@ def _electronic_start(campaign, config):
         "restart": restart_mode(config),
         "starting_moments": _starting_moments(vasp, incars),
     }
+    spin = config.get("spin")
+    if spin:
+        # a spin campaign (mechanet.spin): every start carries its own moments, which the maps do not give
+        start["starting_moments"] = {
+            "from": ["state.json starting_moments (generate --spin)"],
+            "metals": list(spin["metals"]),
+            "moments_muB": _as_floats(spin["moments"]),
+            "lower_only": bool(spin["lower"]),
+            "same_within_muB": _as_floats(spin["same_within_muB"]),
+            "other_atoms": "the local moment each ended with in the structure started again, times the factor",
+            "factor": _as_floats(spin["carried_moment_factor"]),
+        }
     if start["restart"] == "carry":
         factor = carried_moment_factor(config)
         if factor is not None:
@@ -498,6 +510,12 @@ def method_card(campaign, config=None, network=None):
         "electronic_structure": {
             "stage": stage,
             **_electronic_structure(configured_incar(campaign, stage, config), vasp, kpoints),
+            # a spin campaign (mechanet.spin): every start has moments of its own, not the map of project.yaml
+            **(
+                {"magnetic_moments_start": "per start: state.json starting_moments (generate --spin)"}
+                if config.get("spin")
+                else {}
+            ),
         },
         "electronic_start": _electronic_start(campaign, config),
         "protocol": {

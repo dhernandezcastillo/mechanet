@@ -47,6 +47,7 @@ commands:
       - mechanet generate
       - mechanet generate --coverage --count
       - mechanet generate --coverage --out round2
+      - mechanet generate --spin coverage/n_m0038OH_9b2a79__v1 --moments Ru=3,0 --count
   plan:
     group: Network
     badges: [{kind: write, note: "the method card"}]

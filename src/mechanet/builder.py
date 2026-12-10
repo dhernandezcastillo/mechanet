@@ -234,6 +234,7 @@ class Builder:
         self.skipped_known = []
         self.structures = dict(structures or {})
         self.taken_over = {"copied": [], "started_from_found": [], "not_renamed": []}
+        self.spin_report = None  # a spin campaign (config "spin"): what each structure got (_build_spin)
         self.registry = registry or default_registry()
         self.out = Path(output).resolve()
         self.base_dir = Path(base_dir)
@@ -780,6 +781,164 @@ class Builder:
         self.imported.append(node["id"])
         self.taken_over["copied"].append({"node_id": node["id"], "states": copied})
         return True
+
+    def _build_spin(self):
+        """The starts of a spin campaign (config ``spin``, :mod:`mechanet.spin`).
+
+        Each structure named there is started again at its relaxed positions, as an intermediate
+        built as the pattern it shows in its own frame, its atoms named by the places they hold.
+        :func:`mechanet.spin.starts_of` decides its starts, as ``--count`` does: one per metal and
+        moment to try, that metal from the moment, every other atom from the one it ended with.
+        state.json carries the moments (``starting_moments``), and the MAGMOM of every stage follows
+        them (:func:`mechanet.vasp.stage_settings`). Nothing is oriented or placed anew, and no
+        intermediate is merged with a symmetry image: each start is the structure as it was found,
+        with other moments. A start is named ``<node>__m`` and a hash of its structure and moments,
+        so that two spin campaigns never give two different starts one name (the take-over of later
+        campaigns copies one start per name)."""
+        import copy
+
+        from .spin import starts_of, why_none
+
+        spec = self.config["spin"]
+        self.spin_report = {
+            "moments_muB": spec["moments"],
+            "metals": spec["metals"],
+            "lower": spec["lower"],
+            "same_within_muB": spec["same_within_muB"],
+            "carried_moment_factor": spec["carried_moment_factor"],
+            "structures": [],
+        }
+        for target in spec["targets"]:
+            found = starts_of(target, spec, self.registry)
+            where = found["structure"]
+            entry = {
+                "structure": where,
+                "energy_eV": target["energy_eV"],
+                "how": target["how"],
+                "built_as": target["built_as"],
+                "starts": [],
+                "skipped": found["skipped"],
+            }
+            self.spin_report["structures"].append(entry)
+            if found["not_started"] or not found["starts"]:
+                entry["not_started"] = why_none(found)
+                continue
+            changes, coupling = found["changes"], found["coupling"]
+            key = self._node_key(changes, coupling)
+            node_id = self.node_keys.get(key)
+            created = node_id is None
+            if created:
+                tag = "_".join(f"{x[1:] if x.startswith('a') else x}{v}" for x, v in sorted(changes.items()))
+                if coupling:
+                    tag += "_coupled"
+                node_id = "n_" + (tag or "pair") + "_" + short_hash(key, 6)
+                occupancy = {**self.native, **changes}
+                self.nodes[node_id] = {
+                    "id": node_id,
+                    "state_ids": [],
+                    "family": "surface",
+                    "families": ["surface"],
+                    "site": None,
+                    "occupancy": occupancy,
+                    "coupling": list(coupling) if coupling else None,
+                    "source_ids": [],
+                    "aliases": [],
+                    "delta_atoms": self.delta_atoms(changes),
+                }
+                self.node_keys[key] = node_id
+                self.recipes[node_id] = {"occupancy": occupancy, "coupling": coupling}
+            node = self.nodes[node_id]
+            # Built as if the structure were the surface: every site is as in it, so every atom is
+            # taken from it and nothing is placed anew (as _start_from_lower does).
+            saved = (self.base, self.base_coupling, self.environment, self._env_active)
+            self.base, self.base_coupling = dict(changes), coupling
+            self.environment = {
+                "state_id": target["state_id"],
+                "campaign": target["campaign_path"],
+                "positions": {aid: np.array(xyz, dtype=float) for aid, xyz in found["positions"].items()},
+                "binding_modes": {},
+                "found": {"for": "spin", "built_for": target["built_as"]},
+            }
+            self._env_active = True
+            first = len(node["state_ids"])
+            try:
+                self._build_starts(node, node_id, "surface", None, node["occupancy"], coupling, changes)
+            finally:
+                self.base, self.base_coupling, self.environment, self._env_active = saved
+            built = node["state_ids"][first:]
+            # the structure as built is the template of the spin starts; it is not run itself
+            meta0 = self.states[built[0]] if built else None
+            st0 = self.state_structures[built[0]] if built else None
+            for sid in built:
+                node["state_ids"].remove(sid)
+                self.states.pop(sid)
+                self.state_structures.pop(sid)
+                folder = self.out / "states" / sid
+                shutil.rmtree(folder, ignore_errors=True)
+                if folder.exists():
+                    shutil.rmtree(folder)  # left behind it would run with the moments of project.yaml: stop
+            self.signature_to_state = {k: v for k, v in self.signature_to_state.items() if v not in built}
+            if not built:
+                entry["not_started"] = "no start could be written at its positions"
+            elif set(meta0["atom_ids"]) != set(found["present"]):
+                entry["not_started"] = "its atoms, named by the campaign it comes from, are not those this project names"
+            if entry.get("not_started"):
+                if created and not node["state_ids"]:
+                    del self.nodes[node_id], self.node_keys[key], self.recipes[node_id]
+                    if node_id in self.seeded:
+                        self.seeded.remove(node_id)
+                continue
+            node.setdefault("spin_of", []).append(where)
+            entry["node_id"] = node_id
+            for start in found["starts"]:
+                sid = f"{node_id}__m" + short_hash(json.dumps({"from": where, "values": start["values"]}, sort_keys=True), 6)
+                if sid in self.states:
+                    continue  # the same structure with the same moments, named twice
+                meta = copy.deepcopy(meta0)
+                meta["id"] = sid
+                meta["variant"]["index"] = sum(1 for s in node["state_ids"] if "__m" in s) + 1
+                meta["seeded_from"] = {
+                    "campaign": target["campaign_path"],
+                    "state_id": target["state_id"],
+                    "structure": "a finished structure of this intermediate, started again at its relaxed positions "
+                    "from other starting moments (a spin campaign)",
+                    "note": "Every atom is where that structure has it; only the starting moments differ.",
+                    "built_for_node_id": target["built_as"],
+                }
+                meta["starting_moments"] = {
+                    "varied": {
+                        "atom": start["atom"],
+                        "element": start["element"],
+                        "was_muB": start["was"],
+                        "start_muB": start["start"],
+                    },
+                    "others": "the local moment each atom ended with in the 02_final of that structure, times "
+                    "vasp.carried_moment_factor",
+                    "source": where,
+                    "values": start["values"],
+                }
+                state_dir = self.out / "states" / sid
+                state_dir.mkdir(parents=True, exist_ok=True)
+                write_poscar(state_dir / "POSCAR", st0, comment=f"mechanet {sid}; atom IDs in state.json")
+                write_xyz(state_dir / "initial.extxyz", st0)
+                dump_json(state_dir / "state.json", meta)
+                self.states[sid] = meta
+                self.state_structures[sid] = st0
+                node["state_ids"].append(sid)
+                entry["starts"].append(
+                    {
+                        "state_id": sid,
+                        "atom": start["atom"],
+                        "element": start["element"],
+                        "was_muB": start["was"],
+                        "start_muB": start["start"],
+                    }
+                )
+        if not any(node["state_ids"] for node in self.nodes.values()):
+            raise ValueError(
+                "nothing to build in this spin campaign: "
+                + "; ".join(f"{s['structure']}: {s['not_started']}" for s in self.spin_report["structures"])
+            )
 
     def _import_states(self, node, key):
         """Copy the finished calculations of this intermediate from the source campaign.
@@ -3348,11 +3507,16 @@ class Builder:
 
     # ------------------------------------------------------------------ finish
     def finish(self, families=None):
-        names = list(families if families is not None else self.scope.get("families", []))
-        if not names:
-            names = self.registry.core_families(self.reaction.name)
-        for family in self.registry.ordered_families(names):
-            family.build(self)
+        if self.config.get("spin"):
+            # a spin campaign builds no family: finished structures started again (mechanet.spin)
+            names = []
+            self._build_spin()
+        else:
+            names = list(families if families is not None else self.scope.get("families", []))
+            if not names:
+                names = self.registry.core_families(self.reaction.name)
+            for family in self.registry.ordered_families(names):
+                family.build(self)
         if self.skipped_known and not any(node["state_ids"] for node in self.nodes.values()):
             raise ValueError(
                 f"Every surface of this campaign ({len(self.skipped_known)}) has been started or computed in "
@@ -3635,6 +3799,8 @@ class Builder:
                 "not_copied": [e for e in self.not_copied if "of this intermediate" in e.get("reason", "")],
                 "not_renamed": self.taken_over["not_renamed"],
             }
+        if self.spin_report is not None:
+            report["spin"] = self.spin_report
         if self.skipped_known:
             how = [self.nodes[n]["known_elsewhere"]["how"] for n in self.skipped_known]
             report["known_elsewhere"] = {

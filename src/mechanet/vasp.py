@@ -799,7 +799,22 @@ def stage_settings(campaign, meta, stage, config=None):
     values.update(explicit)
     moments = vasp.get("magmom_by_element")
     per_atom = vasp.get("magmom_by_id") or {}
-    if moments is not None or per_atom:
+    own = (meta.get("starting_moments") or {}).get("values")
+    if own:
+        # a start of a spin campaign (mechanet.spin): its own starting moments, atom by atom
+        missing = [atom_id for atom_id in meta["atom_ids"] if atom_id not in own]
+        if missing:
+            raise ValueError(
+                f"starting_moments of {meta.get('id', 'this structure')} name no moment for {', '.join(missing[:4])}"
+            )
+        values["MAGMOM"] = " ".join(f"{float(own[atom_id]):.8g}" for atom_id in meta["atom_ids"])
+        varied = meta["starting_moments"].get("varied") or {}
+        notes.append(
+            "Starting moments of this start (state.json starting_moments, a spin campaign"
+            + (f": {varied['atom']} from {varied['start_muB']:+g} muB" if varied.get("atom") else "")
+            + "); not a local-spin or oxidation constraint."
+        )
+    elif moments is not None or per_atom:
         moments = moments or {}
         default = vasp.get("magmom_default")
         vals = []
