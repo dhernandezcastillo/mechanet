@@ -168,7 +168,9 @@ class TestSpinCampaign(unittest.TestCase):
         cls.starts = cls.report["spin"]["structures"][0]["starts"]
         cls.lowest = next(s["state_id"] for s in cls.starts if s["atom"] == "a0046" and s["start_muB"] == 0.0)
         for start in cls.starts:
-            cls.settle(cls.spin / "states" / start["state_id"], -cls.LOWER_BY if start["state_id"] == cls.lowest else None)
+            cls.settle(
+                cls.spin / "states" / start["state_id"], -cls.LOWER_BY if start["state_id"] == cls.lowest else None
+            )
         assert run("prepare", cls.spin)[0] == 0
         code, out, err = run("plan", cls.spin)  # writes the method card
         assert code == 0, out + err
@@ -177,12 +179,22 @@ class TestSpinCampaign(unittest.TestCase):
             assert run_state(state, through="final", execute=True)["status"] == "complete", state.name
         assert run("collect", cls.spin)[0] == 0
         # a campaign on the surface, from the spin campaign
-        code, out, err = run("--json", "generate", project, "--on", cls.node_id, "--from", cls.spin, "--families", "aem")
+        code, out, err = run(
+            "--json", "generate", project, "--on", cls.node_id, "--from", cls.spin, "--families", "aem"
+        )
         assert code == 0, out + err
         cls.on_report, cls.on_campaign = json.loads(out), Path(json.loads(out)["campaign"])
         # a second spin campaign, from the lowest structure of the first
         code, out, err = run(
-            "--json", "generate", project, "--spin", f"spin/{cls.lowest}", "--moments", "Ru=3,0", "--out", project / "spin2"
+            "--json",
+            "generate",
+            project,
+            "--spin",
+            f"spin/{cls.lowest}",
+            "--moments",
+            "Ru=3,0",
+            "--out",
+            project / "spin2",
         )
         assert code == 0, out + err
         cls.spin2 = json.loads(out)["spin"]["structures"][0]["starts"]
@@ -246,7 +258,8 @@ class TestSpinCampaign(unittest.TestCase):
         self.assertEqual(moments["metals"], ["a0038", "a0046"])
         self.assertEqual(moments["moments_muB"], {"Ru": [3.0, 0.0]})
         self.assertEqual(
-            card["electronic_structure"]["magnetic_moments_start"], "per start: state.json starting_moments (generate --spin)"
+            card["electronic_structure"]["magnetic_moments_start"],
+            "per start: state.json starting_moments (generate --spin)",
         )
 
     def test_the_record_files_the_starts_under_the_pattern_of_the_structure(self):
@@ -264,13 +277,23 @@ class TestSpinCampaign(unittest.TestCase):
 
     def test_two_spin_campaigns_never_give_two_starts_one_name(self):
         # a0038 ends at 1 muB: 3 and 0; a0046 ends at 0 muB: 3 (0 is the state it has)
-        self.assertEqual([(s["atom"], s["start_muB"]) for s in self.spin2], [("a0038", 3.0), ("a0038", 0.0), ("a0046", 3.0)])
+        self.assertEqual(
+            [(s["atom"], s["start_muB"]) for s in self.spin2], [("a0038", 3.0), ("a0038", 0.0), ("a0046", 3.0)]
+        )
         self.assertFalse({s["state_id"] for s in self.spin2} & {s["state_id"] for s in self.starts})
 
     def test_count_agrees_with_the_build(self):
         code, out, err = run(
-            "--json", "generate", self.project, "--spin", "coverage/ref", "--spin", f"coverage/{self.target}",
-            "--moments", "Ru=3,0", "--count",
+            "--json",
+            "generate",
+            self.project,
+            "--spin",
+            "coverage/ref",
+            "--spin",
+            f"coverage/{self.target}",
+            "--moments",
+            "Ru=3,0",
+            "--count",
         )
         self.assertEqual(code, 0, out + err)
         counted = json.loads(out)["spin"]
@@ -285,8 +308,17 @@ class TestSpinCampaign(unittest.TestCase):
     def test_count_builds_nothing(self):
         out_dir = self.tmp / "spin_counted"
         code, out, err = run(
-            "--json", "generate", self.project, "--spin", f"coverage/{self.target}", "--moments", "Ru=3,0",
-            "--lower", "--count", "--out", out_dir,
+            "--json",
+            "generate",
+            self.project,
+            "--spin",
+            f"coverage/{self.target}",
+            "--moments",
+            "Ru=3,0",
+            "--lower",
+            "--count",
+            "--out",
+            out_dir,
         )
         self.assertEqual(code, 0, out + err)
         counted = json.loads(out)
@@ -301,7 +333,9 @@ class TestSpinCampaign(unittest.TestCase):
         self.assertEqual(json.loads(out)["spin"]["starts"], 4)
 
     def test_nothing_to_build_is_said_with_the_reason(self):
-        said = self.refused("--spin", "coverage/ref", "--moments", "Ru=3", said="nothing to build in this spin campaign")
+        said = self.refused(
+            "--spin", "coverage/ref", "--moments", "Ru=3", said="nothing to build in this spin campaign"
+        )
         self.assertIn(REFERENCE_NOT_STARTED, said)
         said = self.refused("--spin", f"coverage/{self.target}", "--moments", "Ru=1.2", said="nothing to build")
         self.assertIn("every size skipped", said)
@@ -309,14 +343,19 @@ class TestSpinCampaign(unittest.TestCase):
 
     def test_what_does_not_go_together(self):
         self.refused("--moments", "Ru=3", said="go with --spin")
-        self.refused("--spin", f"coverage/{self.target}", "--moments", "Ru=3", "--coverage", said="does not go with --spin")
+        self.refused(
+            "--spin", f"coverage/{self.target}", "--moments", "Ru=3", "--coverage", said="does not go with --spin"
+        )
         self.refused("--spin", f"coverage/{self.target}", said="--moments")
         self.refused("--spin", "coverage/n_nothing__v1", "--moments", "Ru=3", said="is not a finished structure")
         self.refused("--spin", f"coverage/{self.target}", "--moments", "Co=3", said="--moments names Co")
 
     def test_a_structure_is_named_in_this_project_and_where_it_was_computed(self):
         self.refused(
-            "--spin", self.tmp / "elsewhere" / "coverage" / self.target, "--moments", "Ru=3",
+            "--spin",
+            self.tmp / "elsewhere" / "coverage" / self.target,
+            "--moments",
+            "Ru=3",
             said="is not a campaign of this project",
         )
         copied = next(p.name for p in (self.on_campaign / "states").iterdir() if (p / "imported.json").is_file())

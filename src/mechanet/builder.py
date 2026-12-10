@@ -881,7 +881,9 @@ class Builder:
             if not built:
                 entry["not_started"] = "no start could be written at its positions"
             elif set(meta0["atom_ids"]) != set(found["present"]):
-                entry["not_started"] = "its atoms, named by the campaign it comes from, are not those this project names"
+                entry["not_started"] = (
+                    "its atoms, named by the campaign it comes from, are not those this project names"
+                )
             if entry.get("not_started"):
                 if created and not node["state_ids"]:
                     del self.nodes[node_id], self.node_keys[key], self.recipes[node_id]
@@ -891,7 +893,9 @@ class Builder:
             node.setdefault("spin_of", []).append(where)
             entry["node_id"] = node_id
             for start in found["starts"]:
-                sid = f"{node_id}__m" + short_hash(json.dumps({"from": where, "values": start["values"]}, sort_keys=True), 6)
+                sid = f"{node_id}__m" + short_hash(
+                    json.dumps({"from": where, "values": start["values"]}, sort_keys=True), 6
+                )
                 if sid in self.states:
                     continue  # the same structure with the same moments, named twice
                 meta = copy.deepcopy(meta0)

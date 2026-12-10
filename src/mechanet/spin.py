@@ -54,7 +54,11 @@ def site_metals(config):
     """The metals of the open-metal sites of a project, the atoms a spin campaign varies by default:
     the ``metal`` of each, else the atom the builder takes (``a`` and the number of the site)."""
     return sorted(
-        {str(s.get("metal") or ("a" + str(s["id"])[1:])) for s in config.get("sites") or () if s.get("kind") == "open_metal"}
+        {
+            str(s.get("metal") or ("a" + str(s["id"])[1:]))
+            for s in config.get("sites") or ()
+            if s.get("kind") == "open_metal"
+        }
     )
 
 
@@ -201,7 +205,9 @@ def targets(project_dir, config, refs, base_dir=".", registry=None):
         where = f"{campaign}/{state_id}"
         hit = index.get((campaign, state_id))
         if hit is not None and given is not None and Path(hit[1]["campaign_path"]).resolve() != given:
-            raise ValueError(f"{given} is not a campaign of this project (its campaign {campaign} is {hit[1]['campaign_path']})")
+            raise ValueError(
+                f"{given} is not a campaign of this project (its campaign {campaign} is {hit[1]['campaign_path']})"
+            )
         if hit is None:
             if candidate:
                 notes.append(f"candidate {where} left out: not in a collected campaign that compares with this project")

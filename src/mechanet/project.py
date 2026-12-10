@@ -965,7 +965,9 @@ def _generate_spin(project, config, registry, out, refs, moments, metals, lower,
 
     sizes = parse_moments(moments)
     if not sizes:
-        raise ValueError("--spin needs the starting moments to try: --moments ELEMENT=MOMENT,... (for example Ru=3,1,0)")
+        raise ValueError(
+            "--spin needs the starting moments to try: --moments ELEMENT=MOMENT,... (for example Ru=3,1,0)"
+        )
     chosen = parse_metals(metals) or site_metals(config)
     if not chosen:
         raise ValueError("the project has no open-metal site: name the atoms whose moment to vary with --metals")
