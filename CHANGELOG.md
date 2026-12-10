@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0a3 (2026-12-10)
+
+Other magnetic solutions of the structures a project has computed: `mechanet generate --spin`
+starts finished structures again at their relaxed positions from other starting moments, one
+start per metal and moment, and `mechanet record` files what the starts reach under the pattern
+of each structure. Still an alpha: commands, settings and file formats may change before 0.2.0.
 
 - **Other magnetic solutions of a finished structure: `generate --spin`.** Every start begins from
   the moments of project.yaml, so the magnetic solution a structure reaches is not sampled. A spin
@@ -22,6 +27,8 @@
   written, and the method card says so. The slab as given gets no start. `mechanet record` files
   what the starts reach under the pattern of the structure, and `generate --on ID --from spin`
   starts a campaign from the lowest of them.
+- Installation from the repository, until MechaNet is on PyPI:
+  `pip install "mechanet[plots] @ git+https://github.com/dhernandezcastillo/mechanet.git@v0.2.0a3"`.
 
 ## 0.2.0a2 (2026-12-01)
 

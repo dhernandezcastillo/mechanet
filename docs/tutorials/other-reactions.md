@@ -124,7 +124,7 @@ and start a Pt(111) project with it:
 
 ```bash
 $ cd ..
-$ git clone --depth 1 --branch v0.2.0a2 https://github.com/dhernandezcastillo/mechanet.git mechanet-src
+$ git clone --depth 1 --branch v0.2.0a3 https://github.com/dhernandezcastillo/mechanet.git mechanet-src
 $ mechanet examples Pt_111
 $ mechanet init Pt_111.vasp pt --plugin mechanet-src/examples/plugins/her.py --reaction her --yes
 ```

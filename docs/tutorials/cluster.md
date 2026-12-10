@@ -27,7 +27,7 @@ $ mechanet --version
 ```
 
 ```text
-mechanet 0.2.0a2
+mechanet 0.2.0a3
 ```
 
 Until the first release is on PyPI, install it from the repository, as

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mechanet"
-version = "0.2.0a2"
+version = "0.2.0a3"
 description = "Automated construction and first-principles evaluation of mechanistic networks in heterogeneous electrocatalysis: surface Pourbaix diagrams, literature mechanisms on every site, staged VASP workflows and computational-hydrogen-electrode analysis."
 readme = "README.md"
 requires-python = ">=3.10"

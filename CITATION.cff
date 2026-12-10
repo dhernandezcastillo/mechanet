@@ -12,7 +12,7 @@ authors:
     given-names: "Kai S."
     affiliation: "Faculty of Chemistry, Theoretical Catalysis and Electrochemistry, University of Duisburg-Essen, Universitätsstraße 5, 45141 Essen, Germany; Cluster of Excellence RESOLV, 44801 Bochum, Germany; Center for Nanointegration Duisburg-Essen (CENIDE), 47057 Duisburg, Germany"
     orcid: "https://orcid.org/0000-0003-2934-6075"
-version: 0.2.0a2
+version: 0.2.0a3
 doi: 10.5281/zenodo.24627797
 identifiers:
   - type: doi
@@ -22,7 +22,7 @@ identifiers:
     value: 10.5281/zenodo.24627798
     description: "Zenodo, version 0.2.0a1"
 repository-code: "https://github.com/dhernandezcastillo/mechanet"
-date-released: 2026-12-01
+date-released: 2026-12-10
 license: MIT
 keywords:
   - electrocatalysis

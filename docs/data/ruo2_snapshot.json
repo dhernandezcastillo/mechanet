@@ -1,7 +1,7 @@
 {
  "about": "RuO2(110) example of mechanet, built with `examples RuO2_110`, `init --yes`, `generate`",
- "mechanet": "0.2.0a2",
- "date": "2026-12-01",
+ "mechanet": "0.2.0a3",
+ "date": "2026-12-10",
  "counts": {
   "intermediates": 65,
   "steps": 154,
