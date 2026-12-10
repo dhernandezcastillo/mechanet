@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- **Other magnetic solutions of a finished structure: `generate --spin`.** Every start begins from
+  the moments of project.yaml, so the magnetic solution a structure reaches is not sampled. A spin
+  campaign (`<project>/spin`) starts finished structures of the project again at their relaxed
+  positions, from other moments:
+  - `--spin CAMPAIGN/STATE_ID` names a structure (repeat for more), or `candidates` every
+    structure the candidates of the last `record --window` take their energy from.
+  - `--moments Ru=3,1,0` gives the sizes to try per element; `--metals` the atoms varied, one at
+    a time (default: the metals of the open-metal sites); `--lower` only sizes below the moment
+    an atom has. A size within `analysis.moment_change_muB` of that moment gets no start.
+  - Every other atom starts from the moment it ended with, times `vasp.carried_moment_factor`.
+  - `--count` reads each structure as the build does and lists the starts, or why a structure gets
+    none; it builds nothing. A campaign with no start at all is refused with the reasons.
+  - A start is named `<node>__m` and a short hash of its structure and moments: two spin campaigns
+    never give two different starts one name.
+
+  Each start is the structure as it was found, its atoms named by the places they hold, built as
+  the pattern it shows; state.json holds its moments (`starting_moments`), from which MAGMOM is
+  written, and the method card says so. The slab as given gets no start. `mechanet record` files
+  what the starts reach under the pattern of the structure, and `generate --on ID --from spin`
+  starts a campaign from the lowest of them.
+
 ## 0.2.0a2 (2026-12-01)
 
 What a project has computed, in one place, and used: `mechanet record` files every finished

@@ -808,6 +808,11 @@ def generate(
     build_known=False,
     known=None,
     known_sources=None,
+    spin=None,
+    moments=None,
+    metals=None,
+    lower=False,
+    count=False,
 ):
     """Build the campaign of a project (default ``<project>/campaign``); returns the build report.
 
@@ -831,10 +836,20 @@ def generate(
     (:func:`mechanet.record.structures_by_key`). ``build_known`` does neither, as before.
     ``source="none"`` takes nothing over in a campaign for a mechanism; a coverage campaign still
     leaves the known surfaces out.
+
+    ``spin`` builds a spin campaign instead (:mod:`mechanet.spin`, default ``<project>/spin``): the
+    finished structures it names (``CAMPAIGN/STATE_ID``, or ``candidates``) are started again at
+    their relaxed positions from other starting moments, one start per metal (``metals``, default
+    the metals of the open-metal sites) and per moment of ``moments`` (``["Ru=3,1,0", ...]``);
+    ``lower`` keeps the moments below the one the metal has. ``count`` returns what it would build.
     """
     from .builder import build
 
     project, config, registry = _open_project(project_path)
+    if spin:
+        return _generate_spin(project, config, registry, out, spin, moments, metals, lower, count)
+    if moments or metals or lower:
+        raise ValueError("--moments, --metals and --lower go with --spin")
     if coverage:
         if families is not None:
             raise ValueError("a coverage campaign builds the coverage family only: leave --families out")
@@ -938,6 +953,73 @@ def generate(
             "processors do: a few starts may differ from a build of the same project on another machine "
             "(docs/pending.md, tie-break)."
         )
+    report["campaign"] = str(out)
+    return report
+
+
+def _generate_spin(project, config, registry, out, refs, moments, metals, lower, count):
+    """``generate --spin`` (:mod:`mechanet.spin`): the build report, or with ``count`` what it would build."""
+    from .builder import Builder, build
+    from .spin import SPIN_FOLDER, parse_metals, parse_moments, site_metals, structure_atoms, targets
+    from .spin import count as count_starts
+
+    sizes = parse_moments(moments)
+    if not sizes:
+        raise ValueError(
+            "--spin needs the starting moments to try: --moments ELEMENT=MOMENT,... (for example Ru=3,1,0)"
+        )
+    chosen = parse_metals(metals) or site_metals(config)
+    if not chosen:
+        raise ValueError("the project has no open-metal site: name the atoms whose moment to vary with --metals")
+    found, notes, sources = targets(project["_dir"], config, refs, base_dir=project["_dir"], registry=registry)
+    elements = set()
+    for target in found:
+        names, symbols = structure_atoms(target)
+        symbol = dict(zip(names, symbols))
+        elements |= {symbol[m] for m in chosen if m in symbol}
+    stray = sorted(set(sizes) - elements)
+    if stray:
+        raise ValueError(
+            f"--moments names {', '.join(stray)}, which none of the metals varied is "
+            f"({', '.join(chosen)}: {', '.join(sorted(elements)) or 'none of them is in these structures'})"
+        )
+    factor = (config.get("vasp") or {}).get("carried_moment_factor")
+    spec = {
+        "targets": found,
+        "moments": sizes,
+        "metals": chosen,
+        "lower": bool(lower),
+        # a start this close to the moment an atom has is the state it is in (the spin check's limit)
+        "same_within_muB": float((config.get("analysis") or {}).get("moment_change_muB", 0.5)),
+        "carried_moment_factor": 1.0 if factor is None else factor,
+    }
+    if count:
+        return {"spin": count_starts(spec, registry), "built": False, "warnings": notes}
+    out = Path(out) if out else Path(project["_dir"]) / SPIN_FOLDER
+    config = copy.deepcopy(config)
+    config["spin"] = spec
+    # the slab as given is computed where the structures come from: it gets no start here, as in a round
+    reference = {
+        Builder._node_key({}, None): {
+            "how": "observed",
+            "note": "a spin campaign starts no reference: the slab as given is computed in the other campaigns",
+        }
+    }
+    report = build(config, out, base_dir=project["_dir"], families=[], registry=registry, known=reference)
+    report.setdefault("spin", {})["sources"] = sources
+    shutil.copy2(project["_path"], out / "project.snapshot.yaml")
+    report["warnings"] = list(notes)
+    if not project.get("cluster"):
+        report["warnings"].append(
+            "No cluster profile in project.yaml: set `cluster:` and run "
+            f"`mechanet cluster use NAME {_quote(out)}` before submitting."
+        )
+    elif _project_command(project):
+        report["warnings"].append("vasp.command of project.yaml is used instead of the cluster profile's vasp_command.")
+    for check in (_moments_only_handover, _short_first_loop):
+        said = check(out, config)
+        if said:
+            report["warnings"].append(said)
     report["campaign"] = str(out)
     return report
 

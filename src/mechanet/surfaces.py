@@ -704,7 +704,7 @@ def _roles_by_bonds(structure, ids, states, hysteresis, registry):
     return roles, held
 
 
-def found_positions(campaign, state_id, geometry, changes, coupling=None, registry=None, names=None):
+def found_positions(campaign, state_id, geometry, changes, coupling=None, registry=None, names=None, with_order=False):
     """A relaxed structure of a campaign under the atom names the builder gives the surface ``changes``.
 
     The structure was built as another intermediate and relaxed into this surface, so its atoms
@@ -717,8 +717,9 @@ def found_positions(campaign, state_id, geometry, changes, coupling=None, regist
     ``names``: the names of its atoms as its sites were read, for a structure in which atoms
     changed places (``atom_names`` of :func:`structures_of`); by default those of its state.json.
 
-    Returns {atom name: [x, y, z]} for every atom of the surface. Raises ValueError with the
-    reason when the structure cannot be written this way.
+    Returns {atom name: [x, y, z]} for every atom of the surface; with ``with_order`` also
+    {atom name: index of that atom in the relaxed structure}, to carry what was read per atom (its
+    local moment). Raises ValueError with the reason when the structure cannot be written this way.
     """
     import tempfile
 
@@ -781,7 +782,10 @@ def found_positions(campaign, state_id, geometry, changes, coupling=None, regist
     )
     if read is None or read != wanted or sorted(read_pair or []) != sorted(pair or []):
         raise ValueError(reason or "read back, it does not show the pattern of the surface")
-    return {aid: [float(x) for x in renamed.positions[k]] for k, aid in enumerate(built.ids)}
+    positions = {aid: [float(x) for x in renamed.positions[k]] for k, aid in enumerate(built.ids)}
+    if with_order:
+        return positions, {aid: int(order[k]) for k, aid in enumerate(built.ids)}
+    return positions
 
 
 def _found(source, name, best, occupancy, coupling, registry, notes):

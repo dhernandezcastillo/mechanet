@@ -39,6 +39,12 @@ Start from a termination that holds OOH, Cl or another group on its sites.
 
 H2, H2O and Cl2 with your slab's protocol, collected into references.yaml.
 :::
+:::{grid-item-card} Other magnetic solutions of a finished structure
+:link: spin-starts
+:link-type: doc
+
+Start finished structures again from other moments, one metal at a time (`generate --spin`).
+:::
 :::{grid-item-card} Limit the jobs at once
 :link: limit-jobs
 :link-type: doc
@@ -146,6 +152,7 @@ missing-site
 hubbard-u-moments
 carried-adsorbates
 references
+spin-starts
 limit-jobs
 login-node-refill
 cluster-settings

@@ -405,11 +405,65 @@ def _pair_lines(report):
     return lines
 
 
+def _cmd_generate_spin(args):
+    """``generate --spin``: a spin campaign (:mod:`mechanet.spin`), or with --count what it would build."""
+    from .project import generate
+
+    for flag, value in (
+        ("--coverage", args.coverage),
+        ("--on", args.on),
+        ("--from", args.source),
+        ("--families", args.families),
+        ("--build-known", args.build_known),
+    ):
+        if value:
+            raise ValueError(f"{flag} does not go with --spin: a spin campaign starts finished structures again")
+    report = generate(
+        args.project,
+        args.out,
+        spin=args.spin,
+        moments=args.moments,
+        metals=args.metals,
+        lower=args.lower,
+        count=args.count,
+    )
+    if args.count:
+        text = [report["spin"]["text"], "  nothing built (--count)"]
+    else:
+        spin = report["spin"]
+        starts = sum(len(s.get("starts") or ()) for s in spin["structures"])
+        sizes = "; ".join(f"{el} {','.join(f'{v:g}' for v in vals)}" for el, vals in spin["moments_muB"].items())
+        text = [
+            f"campaign: {report['campaign']}",
+            f"  spin: {len(spin['structures'])} structures started again at their relaxed positions, {starts} starts "
+            f"(metals {', '.join(spin['metals'])}; moments {sizes} muB"
+            + ("; below the moment each has only" if spin["lower"] else "")
+            + ")",
+        ]
+        for entry in spin["structures"]:
+            if entry.get("not_started"):
+                text.append(f"    {entry['structure']}: not started ({entry['not_started']})")
+                continue
+            varied = ", ".join(f"{x['atom']} {x['was_muB']:+.2f} -> {x['start_muB']:+g}" for x in entry["starts"])
+            skipped = f"; {len(entry['skipped'])} sizes skipped" if entry.get("skipped") else ""
+            text.append(
+                f"    {entry['structure']} -> {entry['node_id']}: {len(entry['starts'])} starts ({varied}){skipped}"
+            )
+        for name in spin.get("sources", {}).get("not_collected") or ():
+            text.append(f"  {name} has not been collected: its structures are not known until `mechanet collect`")
+    text += [f"  WARNING: {w}" for w in report.get("warnings") or ()]
+    return report, "\n".join(text)
+
+
 def cmd_generate(args, registry):
     from .project import coverage_count, generate, known_surfaces
 
+    if getattr(args, "spin", None):
+        return _cmd_generate_spin(args)
+    if getattr(args, "moments", None) or getattr(args, "metals", None) or getattr(args, "lower", False):
+        raise ValueError("--moments, --metals and --lower go with --spin")
     if args.count and not args.coverage:
-        raise ValueError("--count goes with --coverage: it counts the surfaces of the coverage campaign")
+        raise ValueError("--count goes with --coverage or --spin: it counts what they would build")
     surfaces = list(args.on or [])
     if len(surfaces) > 1:
         if args.out:
@@ -1831,7 +1885,11 @@ def build_parser(registry):
 
     p = sub.add_parser("generate", help="Build the campaign of a project (network and starting structures)")
     p.add_argument("project", nargs="?", help="project.yaml or its folder (default: found from here upwards)")
-    p.add_argument("--out", help="Campaign directory (default: <project>/campaign)")
+    p.add_argument(
+        "--out",
+        help="Campaign directory (default: <project>/campaign; <project>/coverage with --coverage, "
+        "<project>/on_NAME with --on, <project>/spin with --spin)",
+    )
     p.add_argument(
         "--families",
         help="Comma-separated families to build instead of scope.families (any registered family; "
@@ -1843,7 +1901,11 @@ def build_parser(registry):
         help="Build the coverage campaign (the surfaces of scope.coverage, in <project>/coverage) for the "
         "surface Pourbaix diagram that comes before the mechanism",
     )
-    p.add_argument("--count", action="store_true", help="With --coverage: count the surfaces and build nothing")
+    p.add_argument(
+        "--count",
+        action="store_true",
+        help="With --coverage: count the surfaces and build nothing; with --spin: list the starts it would build",
+    )
     p.add_argument(
         "--build-known",
         action="store_true",
@@ -1866,6 +1928,33 @@ def build_parser(registry):
         metavar="CAMPAIGN",
         help="With --on: the campaign the surface, its relaxed structure and the finished calculations are taken "
         "from (default: <project>/coverage when it exists)",
+    )
+    p.add_argument(
+        "--spin",
+        action="append",
+        metavar="CAMPAIGN/STATE_ID",
+        help="Build a spin campaign (default <project>/spin): start this finished structure again at its relaxed "
+        "positions from other starting moments, one start per metal (--metals) and moment (--moments), every "
+        "other atom from the moment it ended with. Repeat for more structures; `candidates` takes the structure "
+        "of every candidate of the last `mechanet record --window`",
+    )
+    p.add_argument(
+        "--moments",
+        action="append",
+        metavar="ELEMENT=MUB,...",
+        help="With --spin: the starting moments to try for an element, as sizes in muB (Ru=3,1,0); each start keeps "
+        "the sign its atom's moment has. Repeat for more elements",
+    )
+    p.add_argument(
+        "--metals",
+        metavar="ID,...",
+        help="With --spin: the atoms whose moment is varied, one at a time (default: the metals of the open-metal "
+        "sites)",
+    )
+    p.add_argument(
+        "--lower",
+        action="store_true",
+        help="With --spin: only the moments below the one the atom has",
     )
     p.set_defaults(handler=cmd_generate)
 
