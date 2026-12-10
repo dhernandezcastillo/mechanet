@@ -213,7 +213,8 @@ class TestSpinCampaign(unittest.TestCase):
         return out + err
 
     def test_one_start_per_metal_and_moment(self):
-        self.assertEqual(self.report["campaign"], str(self.spin))
+        # resolved: a temporary folder can have two spellings (a link on macOS, a short name on Windows)
+        self.assertEqual(Path(self.report["campaign"]), self.spin.resolve())
         self.assertEqual(self.report["spin"]["metals"], ["a0038", "a0046"])  # the metals of the open-metal sites
         self.assertEqual(
             [(s["atom"], s["was_muB"], s["start_muB"]) for s in self.starts],
